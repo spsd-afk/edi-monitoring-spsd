@@ -44,24 +44,30 @@ function getDatabaseLastUpdatedStr_(dataSsId) {
   }
 
   if (str) {
-    cache.put(cacheKey, str, 300);
+    cache.put(cacheKey, str, 600);
     return str;
   }
-  return 'Perlu otorisasi Drive (Run otorisasiDriveSekarang)';
+  var fallbackStr = 'Perlu otorisasi Drive (Run otorisasiDriveSekarang)';
+  cache.put(cacheKey, fallbackStr, 600);
+  return fallbackStr;
 }
 
 function putChunkedCache_(cacheKey, jsonStr, ttlSec) {
   try {
     var cache = CacheService.getScriptCache();
+    var blob = Utilities.newBlob(jsonStr, 'application/json', 'data.json');
+    var gzBlob = Utilities.gzip(blob);
+    var encoded = 'GZ:' + Utilities.base64Encode(gzBlob.getBytes());
+
     var chunkSize = 85000;
-    var totalChunks = Math.ceil(jsonStr.length / chunkSize);
+    var totalChunks = Math.ceil(encoded.length / chunkSize);
     if (totalChunks > 25) return false;
     var payload = {};
     payload[cacheKey + '_meta'] = String(totalChunks);
     for (var i = 0; i < totalChunks; i++) {
-      payload[cacheKey + '_' + i] = jsonStr.slice(i * chunkSize, (i + 1) * chunkSize);
+      payload[cacheKey + '_' + i] = encoded.slice(i * chunkSize, (i + 1) * chunkSize);
     }
-    cache.putAll(payload, ttlSec || 600);
+    cache.putAll(payload, ttlSec || 1800);
     return true;
   } catch (e) {
     return false;
@@ -84,7 +90,13 @@ function getChunkedCache_(cacheKey) {
       if (!part) return null;
       parts.push(part);
     }
-    return parts.join('');
+    var joined = parts.join('');
+    if (joined.indexOf('GZ:') === 0) {
+      var bytes = Utilities.base64Decode(joined.slice(3));
+      var gzBlob = Utilities.newBlob(bytes, 'application/x-gzip');
+      return Utilities.ungzip(gzBlob).getDataAsString('UTF-8');
+    }
+    return joined;
   } catch (e) {
     return null;
   }
@@ -92,7 +104,7 @@ function getChunkedCache_(cacheKey) {
 
 function loadMergedEdiDataset_(forceRefresh) {
   var cacheVer = getProp_('CACHE_VERSION', 'v15_final');
-  var ttlSec = Math.max(60, Number(getProp_('CACHE_TTL_SECONDS', '60')) || 60);
+  var ttlSec = Math.max(900, Number(getProp_('CACHE_TTL_SECONDS', '1800')) || 1800);
   var cacheKey = 'edi_fast_final_' + cacheVer;
 
   if (forceRefresh) {
@@ -246,7 +258,7 @@ function loadMergedEdiDataset_(forceRefresh) {
 
 function getDetailIndexMap_() {
   var cacheVer = getProp_('CACHE_VERSION', 'v15_final');
-  var ttlSec = Math.max(60, Number(getProp_('CACHE_TTL_SECONDS', '60')) || 60);
+  var ttlSec = Math.max(900, Number(getProp_('CACHE_TTL_SECONDS', '1800')) || 1800);
   var cacheKey = 'edi_detail_idx_' + cacheVer;
 
   var cachedRaw = getChunkedCache_(cacheKey);

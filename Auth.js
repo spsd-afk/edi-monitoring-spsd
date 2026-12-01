@@ -35,7 +35,24 @@ function normalizeRoleCode_(raw) {
   return r;
 }
 
-function authenticateUnifiedUser_(cleanId) {
+function authenticateUnifiedUser_(cleanId, forceRefresh) {
+  var cacheVer = getProp_('CACHE_VERSION', 'v15_final');
+  var authKey = 'edi_auth_' + cacheVer + '_' + String(cleanId || '').trim().toLowerCase();
+  var cache = CacheService.getScriptCache();
+  if (!forceRefresh) {
+    var cachedAuth = cache.get(authKey);
+    if (cachedAuth) {
+      try { return JSON.parse(cachedAuth); } catch (e) {}
+    }
+  }
+  var res = authenticateUnifiedUserUncached_(cleanId);
+  if (res && res.success) {
+    try { cache.put(authKey, JSON.stringify(res), 1800); } catch (e) {}
+  }
+  return res;
+}
+
+function authenticateUnifiedUserUncached_(cleanId) {
   var userSsId = getProp_('USER_SPREADSHEET_ID', '') || getProp_('DATA_SPREADSHEET_ID', '');
   if (!userSsId) {
     return { success: false, message: 'Properti Skrip USER_SPREADSHEET_ID belum diatur.' };

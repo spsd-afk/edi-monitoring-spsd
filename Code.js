@@ -62,7 +62,7 @@ function loginAndGetDashboard(userId, forceRefresh) {
     }
 
     var cacheVer = getProp_('CACHE_VERSION', 'v15_final');
-    var cacheTtl = Math.max(60, Number(getProp_('CACHE_TTL_SECONDS', '60')) || 60);
+    var cacheTtl = Math.max(900, Number(getProp_('CACHE_TTL_SECONDS', '1800')) || 1800);
     var userCacheKey = 'edi_u_' + cacheVer + '_' + cleanId.toLowerCase();
 
     if (!forceRefresh) {
@@ -75,7 +75,7 @@ function loginAndGetDashboard(userId, forceRefresh) {
     }
 
     // 1. Deteksi otomatis role user (User_N -> User_G -> User_R -> User_C -> User_V)
-    var authResult = authenticateUnifiedUser_(cleanId);
+    var authResult = authenticateUnifiedUser_(cleanId, !!forceRefresh);
     if (!authResult.success) {
       return authResult;
     }
