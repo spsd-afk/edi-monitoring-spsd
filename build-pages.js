@@ -5,25 +5,30 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbxHNkYEJpmOnwMZ-GOWt9hw
 
 function resolveIncludes(content, depth = 0) {
   if (depth > 5) return content;
-  const pattern = /<\?[!=]?\s*(?:include|HtmlService\.create(?:HtmlOutput|Template)FromFile)\(\s*['"]([^'"]+)['"]\s*\)(?:\.evaluate\(\))?(?:\.getContent\(\))?\s*;?\s*\?>/gi;
-  return content.replace(pattern, (match, filename) => {
-    const fileWithExt = filename.endsWith('.html') ? filename : `${filename}.html`;
-    const filePath = path.join(__dirname, fileWithExt);
-    if (fs.existsSync(filePath)) {
-      return resolveIncludes(fs.readFileSync(filePath, 'utf8'), depth + 1);
+  return content.replace(/<\?[\s\S]*?\?>/g, (tag) => {
+    if (/ScriptApp\.getService\(\)\.getUrl\(\)/i.test(tag)) return GAS_URL;
+    const match = tag.match(/['"]([A-Za-z0-9_\-]+(?:\.html)?)['"]/);
+    if (match) {
+      const fileWithExt = match[1].endsWith('.html') ? match[1] : `${match[1]}.html`;
+      const filePath = path.join(__dirname, fileWithExt);
+      if (fs.existsSync(filePath)) {
+        return resolveIncludes(fs.readFileSync(filePath, 'utf8'), depth + 1);
+      }
     }
-    console.warn('File tidak ditemukan:', fileWithExt);
+    console.warn('Tag server diabaikan:', tag);
     return '';
   });
 }
 
 let html = fs.readFileSync(path.join(__dirname, 'Index.html'), 'utf8');
 html = resolveIncludes(html);
-html = html.replace(/<\?[!=]?\s*ScriptApp\.getService\(\)\.getUrl\(\)\s*;?\s*\?>/gi, GAS_URL);
 
-const leftover = html.match(/<\?[\s\S]*?\?>/g);
-if (leftover) {
-  console.warn('PERINGATAN - Masih ada tag server yang belum terkonversi:', leftover);
+if (!html.includes('function handleLogin') && !html.includes('handleLogin =')) {
+  const sharedPath = path.join(__dirname, 'Shared_Assets.html');
+  if (fs.existsSync(sharedPath)) {
+    const sharedContent = resolveIncludes(fs.readFileSync(sharedPath, 'utf8'));
+    html = html.replace(/<\/body>/i, sharedContent + '\n</body>');
+  }
 }
 
 const bridgeScript = `
@@ -52,7 +57,7 @@ const bridgeScript = `
             try {
               return JSON.parse(text);
             } catch (e) {
-              throw new Error('Respons server bukan JSON: ' + text.slice(0, 120));
+              throw new Error('Respons server bukan JSON: ' + text.slice(0, 150));
             }
           })
           .then(data => {
@@ -99,4 +104,4 @@ if (/<head[^>]*>/i.test(html)) {
 
 fs.mkdirSync(path.join(__dirname, 'docs'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'docs', 'index.html'), html, 'utf8');
-console.log('SUKSES: docs/index.html berhasil dibangun ulang.');
+console.log('SUKSES: docs/index.html selesai dibangun. Ukuran:', html.length, 'karakter.');
