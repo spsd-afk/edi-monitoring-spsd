@@ -876,6 +876,7 @@
   }
 
   function renderRoleDashboard(res) {
+    if (res && res.user && res.user.userId && typeof window.saveEdiSession12h === "function") { window.saveEdiSession12h(res.user.userId); }
     activeUser = res.user;
     document.getElementById('loginScreen').classList.add('hidden');
     document.getElementById('dashboardWrapper').classList.remove('hidden');
@@ -1815,5 +1816,70 @@
   function escapeHtml(s) { return String(s || '').replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>'); }
   function escapeAttr(s) { return String(s || '').replace(/'/g, "\\'"); }
 </script>
+
+<script>
+(function() {
+  var EDI_SESSION_STORAGE_KEY = 'edi_portal_session_12h';
+  var EDI_SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 jam
+
+  window.saveEdiSession12h = function(userId) {
+    if (!userId) return;
+    try {
+      var existingRaw = localStorage.getItem(EDI_SESSION_STORAGE_KEY);
+      if (existingRaw) {
+        var existing = JSON.parse(existingRaw);
+        if (existing && String(existing.userId) === String(userId) && existing.expiresAt > Date.now()) {
+          return; // Pertahankan batas 12 jam sejak login awal
+        }
+      }
+      localStorage.setItem(EDI_SESSION_STORAGE_KEY, JSON.stringify({
+        userId: String(userId).trim(),
+        expiresAt: Date.now() + EDI_SESSION_TTL_MS
+      }));
+    } catch (e) {}
+  };
+
+  window.clearEdiSession12h = function() {
+    try { localStorage.removeItem(EDI_SESSION_STORAGE_KEY); } catch (e) {}
+  };
+
+  // Hapus sesi otomatis jika tombol Keluar / Logout diklik
+  document.addEventListener('click', function(e) {
+    var btn = e.target && e.target.closest ? e.target.closest('button, a') : null;
+    if (!btn) return;
+    var onclickAttr = (btn.getAttribute('onclick') || '').toLowerCase();
+    var btnText = (btn.textContent || '').trim().toLowerCase();
+    if (onclickAttr.indexOf('logout') !== -1 || btnText === 'keluar' || btnText === 'logout') {
+      window.clearEdiSession12h();
+    }
+  }, true);
+
+  function restoreEdiSessionOnLoad() {
+    try {
+      var raw = localStorage.getItem(EDI_SESSION_STORAGE_KEY);
+      if (!raw) return;
+      var session = JSON.parse(raw);
+      if (!session || !session.userId || !session.expiresAt || Date.now() > session.expiresAt) {
+        window.clearEdiSession12h();
+        return;
+      }
+      var inputEl = document.getElementById('inputUserId');
+      if (inputEl && typeof window.handleLogin === 'function') {
+        inputEl.value = session.userId;
+        window.handleLogin({ preventDefault: function() {} });
+      }
+    } catch (e) {
+      window.clearEdiSession12h();
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', restoreEdiSessionOnLoad);
+  } else {
+    setTimeout(restoreEdiSessionOnLoad, 0);
+  }
+})();
+</script>
+
 </body>
 </html>
