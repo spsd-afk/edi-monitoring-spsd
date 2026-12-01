@@ -127,3 +127,25 @@ function loginAndGetDashboard(userId, forceRefresh) {
     };
   }
 }
+function doPost(e) {
+  try {
+    var payload = JSON.parse(e.postData.contents);
+    var fnName = payload.action;
+    var args = payload.args || [];
+    var blocked = ['doGet', 'doPost', 'include', 'onOpen', 'onEdit'];
+    var fn = (typeof globalThis !== 'undefined' && typeof globalThis[fnName] === 'function')
+      ? globalThis[fnName]
+      : this[fnName];
+    if (blocked.indexOf(fnName) !== -1 || typeof fn !== 'function') {
+      throw new Error('Fungsi tidak diizinkan atau tidak ditemukan: ' + fnName);
+    }
+    var result = fn.apply(null, args);
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'ok', result: result === undefined ? null : result }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: 'error', message: err.message || String(err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}

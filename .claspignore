@@ -1,0 +1,5 @@
+docs/**
+build-pages.js
+.github/**
+.git/**
+node_modules/**
