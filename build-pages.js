@@ -5,12 +5,14 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbxHNkYEJpmOnwMZ-GOWt9hw
 
 function resolveIncludes(content, depth = 0) {
   if (depth > 5) return content;
-  return content.replace(/<\?[!=]?\s*include\(\s*['"]([^'"]+)['"]\s*\)\s*;?\s*\?>/gi, (match, filename) => {
+  const pattern = /<\?[!=]?\s*(?:include|HtmlService\.create(?:HtmlOutput|Template)FromFile)\(\s*['"]([^'"]+)['"]\s*\)(?:\.evaluate\(\))?(?:\.getContent\(\))?\s*;?\s*\?>/gi;
+  return content.replace(pattern, (match, filename) => {
     const fileWithExt = filename.endsWith('.html') ? filename : `${filename}.html`;
     const filePath = path.join(__dirname, fileWithExt);
     if (fs.existsSync(filePath)) {
       return resolveIncludes(fs.readFileSync(filePath, 'utf8'), depth + 1);
     }
+    console.warn('File tidak ditemukan:', fileWithExt);
     return '';
   });
 }
@@ -18,6 +20,11 @@ function resolveIncludes(content, depth = 0) {
 let html = fs.readFileSync(path.join(__dirname, 'Index.html'), 'utf8');
 html = resolveIncludes(html);
 html = html.replace(/<\?[!=]?\s*ScriptApp\.getService\(\)\.getUrl\(\)\s*;?\s*\?>/gi, GAS_URL);
+
+const leftover = html.match(/<\?[\s\S]*?\?>/g);
+if (leftover) {
+  console.warn('PERINGATAN - Masih ada tag server yang belum terkonversi:', leftover);
+}
 
 const bridgeScript = `
 <script>
@@ -92,4 +99,4 @@ if (/<head[^>]*>/i.test(html)) {
 
 fs.mkdirSync(path.join(__dirname, 'docs'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'docs', 'index.html'), html, 'utf8');
-console.log('SUKSES: docs/index.html diperbarui.');
+console.log('SUKSES: docs/index.html berhasil dibangun ulang.');
