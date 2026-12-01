@@ -1,0 +1,1185 @@
+<style>
+  .modern-recap-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    background: #ffffff;
+  }
+  .modern-recap-table th,
+  .modern-recap-table td {
+    padding: 10px 10px;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+  }
+  .recap-group-blank {
+    background-color: #f8fafc;
+    border-top: 3px solid transparent;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .recap-group-map {
+    background-color: #f8fafc;
+    color: #312e81;
+    font-weight: 700;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    text-align: center;
+    border-top: 3px solid #6366f1;
+    border-left: 1px solid #e2e8f0;
+  }
+  .recap-group-exc {
+    background-color: #f8fafc;
+    color: #0c4a6e;
+    font-weight: 700;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    text-align: center;
+    border-top: 3px solid #0ea5e9;
+    border-left: 1px solid #e2e8f0;
+  }
+  .recap-group-conf {
+    background-color: #f8fafc;
+    color: #064e3b;
+    font-weight: 700;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    text-align: center;
+    border-top: 3px solid #10b981;
+    border-left: 1px solid #e2e8f0;
+  }
+  .recap-sub-head {
+    background-color: #f8fafc;
+    color: #475569;
+    font-weight: 700;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid #cbd5e1 !important;
+  }
+  .recap-sep-left {
+    border-left: 1px solid #e2e8f0;
+  }
+  .recap-center {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .recap-gap {
+    color: #e11d48;
+    font-weight: 500;
+  }
+  .recap-pct-high {
+    color: #059669;
+    font-weight: 700;
+  }
+  .recap-pct-normal {
+    color: #475569;
+    font-weight: 600;
+  }
+  .recap-row {
+    cursor: pointer;
+    transition: background-color 0.1s ease;
+  }
+  .recap-row:hover td {
+    background-color: #f8fafc;
+  }
+  .recap-row-active td {
+    background-color: #eef2ff !important;
+    color: #1e1b4b;
+  }
+  .recap-month-row {
+    cursor: pointer;
+    font-size: 11.5px;
+    transition: background-color 0.1s ease;
+  }
+  .recap-month-row td {
+    background-color: #f8fafc;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .recap-month-row:hover td {
+    background-color: #f1f5f9;
+  }
+  .recap-month-row-active td {
+    background-color: #e0e7ff !important;
+    color: #1e1b4b;
+  }
+  .recap-total-row td {
+    background-color: #eef2ff !important;
+    color: #0f172a;
+    font-weight: 700;
+    border-top: 2px solid #c7d2fe !important;
+    border-bottom: none !important;
+  }
+  .recap-total-row .recap-gap {
+    color: #be123c;
+    font-weight: 700;
+  }
+</style>
+
+<script>
+  var activeUser = null;
+  var allRecords = [];
+  var filteredRecords = [];
+  var expandedDocs = {};
+  var expandAllState = false;
+  var currentPage = 1;
+  var pageSize = 10;
+  var loadedDocItems = {};
+  var loadingDocItems = {};
+
+  var RECAP_MONTH_NAMES = [
+    '', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+  ];
+
+  var RECAP_MONTH_LOOKUP = {
+    jan: 1, januari: 1, january: 1,
+    feb: 2, februari: 2, february: 2,
+    mar: 3, maret: 3, march: 3,
+    apr: 4, april: 4,
+    mei: 5, may: 5,
+    jun: 6, juni: 6, june: 6,
+    jul: 7, juli: 7, july: 7,
+    agu: 8, ags: 8, agustus: 8, aug: 8, august: 8,
+    sep: 9, sept: 9, september: 9,
+    okt: 10, oktober: 10, oct: 10, october: 10,
+    nov: 11, november: 11,
+    des: 12, desember: 12, dec: 12, december: 12
+  };
+
+  function getLocalCacheKey(userId) {
+    return 'edi_swr_cache_v37_' + String(userId || '').trim().toLowerCase();
+  }
+
+  function formatLocalYmd(dateObj) {
+    var y = dateObj.getFullYear();
+    var m = dateObj.getMonth() + 1;
+    var d = dateObj.getDate();
+    return y + '-' + (m < 10 ? '0' + m : m) + '-' + (d < 10 ? '0' + d : d);
+  }
+
+  function setDefaultDateRange() {
+    var now = new Date();
+    var janFirst = new Date(now.getFullYear(), 0, 1);
+    var elStart = document.getElementById('filterDateStart');
+    var elEnd = document.getElementById('filterDateEnd');
+    if (elStart && !elStart.value) elStart.value = formatLocalYmd(janFirst);
+    if (elEnd && !elEnd.value) elEnd.value = formatLocalYmd(now);
+  }
+
+  function initPageSizeDropdown() {
+    var sel = document.getElementById('pageSizeSelect');
+    if (!sel) return;
+    sel.innerHTML =
+      '<option value="10" selected>10</option>' +
+      '<option value="25">25</option>' +
+      '<option value="50">50</option>' +
+      '<option value="100">100</option>';
+    sel.value = '10';
+    pageSize = 10;
+  }
+
+  function resetAllFilters() {
+    var now = new Date();
+    var janFirst = new Date(now.getFullYear(), 0, 1);
+    var elSearch = document.getElementById('globalSearch');
+    var elStart = document.getElementById('filterDateStart');
+    var elEnd = document.getElementById('filterDateEnd');
+    if (elSearch) elSearch.value = '';
+    if (elStart) elStart.value = formatLocalYmd(janFirst);
+    if (elEnd) elEnd.value = formatLocalYmd(now);
+    applyAllFilters();
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    setDefaultDateRange();
+    initPageSizeDropdown();
+    try { google.script.run.warmup(); } catch (e) {}
+  });
+
+  function handleLogin(e) {
+    e.preventDefault();
+    var userId = document.getElementById('inputUserId').value.trim();
+    if (!userId) return;
+
+    var btn = document.getElementById('btnLogin');
+    var errBox = document.getElementById('loginError');
+    errBox.classList.add('hidden');
+
+    var cachedStr = null;
+    try { cachedStr = localStorage.getItem(getLocalCacheKey(userId)); } catch (ex) {}
+    if (cachedStr) {
+      try {
+        var cachedObj = JSON.parse(cachedStr);
+        if (cachedObj && cachedObj.success && cachedObj.user) {
+          renderRoleDashboard(cachedObj);
+          var prevBadgeText = document.getElementById('badgeLive').textContent;
+          document.getElementById('badgeLive').textContent = '● Menyinkronkan...';
+          google.script.run
+            .withSuccessHandler(function(fresh) {
+              if (fresh && fresh.success) {
+                try { localStorage.setItem(getLocalCacheKey(userId), JSON.stringify(fresh)); } catch (ex2) {}
+                if (activeUser && String(activeUser.userId) === String(userId)) {
+                  renderRoleDashboard(fresh);
+                }
+              } else {
+                document.getElementById('badgeLive').textContent = prevBadgeText;
+              }
+            })
+            .withFailureHandler(function() {
+              document.getElementById('badgeLive').textContent = prevBadgeText;
+            })
+            .loginAndGetDashboard(userId, false);
+          return;
+        }
+      } catch (parseErr) {}
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Memuat data...';
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btn.disabled = false;
+        btn.textContent = 'Masuk ke Dashboard';
+        if (!res || !res.success) {
+          errBox.textContent = (res && res.message) ? res.message : 'Gagal masuk ke portal.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        try { localStorage.setItem(getLocalCacheKey(userId), JSON.stringify(res)); } catch (ex) {}
+        renderRoleDashboard(res);
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false;
+        btn.textContent = 'Masuk ke Dashboard';
+        errBox.textContent = 'Terjadi gangguan koneksi: ' + err.message;
+        errBox.classList.remove('hidden');
+      })
+      .loginAndGetDashboard(userId, false);
+  }
+
+  function renderRoleDashboard(res) {
+    activeUser = res.user;
+    document.getElementById('loginScreen').classList.add('hidden');
+    document.getElementById('dashboardWrapper').classList.remove('hidden');
+
+    setDefaultDateRange();
+    initPageSizeDropdown();
+
+    var dbTimeInfo = res.dbUpdatedAt || res.lastUpdated || '-';
+    document.getElementById('badgeUserId').textContent = 'ID: ' + activeUser.userId;
+    document.getElementById('badgeLive').textContent = '● Update Database: ' + dbTimeInfo;
+    document.getElementById('headerDisplayName').textContent = activeUser.displayName;
+
+    var views = document.querySelectorAll('.role-view');
+    for (var i = 0; i < views.length; i++) views[i].classList.add('hidden');
+
+    var role = String(activeUser.role || '').toUpperCase();
+    var targetView = document.getElementById('view-' + role);
+    if (!targetView && (role === 'GRFPM' || role === 'GRSM')) {
+      targetView = document.getElementById('view-GRFPM') || document.getElementById('view-GRSM');
+    }
+    if (!targetView && (role === 'RFPM' || role === 'RSM')) {
+      targetView = document.getElementById('view-RFPM') || document.getElementById('view-RSM');
+    }
+    if (!targetView && (role === 'CREATOR' || role === 'SS')) {
+      targetView = document.getElementById('view-CREATOR') || document.getElementById('view-SS');
+    }
+    if (targetView) targetView.classList.remove('hidden');
+
+    loadedDocItems = {};
+    loadingDocItems = {};
+    allRecords = parsePackedRows(res.rows || []);
+
+    if (typeof window['onInitView_' + role] === 'function') {
+      window['onInitView_' + role](activeUser, allRecords);
+    }
+
+    expandedDocs = {};
+    expandAllState = false;
+    document.getElementById('btnExpandAll').textContent = 'Buka Semua';
+    applyAllFilters();
+  }
+
+  function parsePackedRows(rows) {
+    return rows.map(function(r) {
+      return {
+        docNo: r[0], tglVisit: r[1], bulan: r[2], tahun: r[3], ketDokumen: r[4],
+        userCreate: r[5], ssArea: r[6], rsmArea: r[7], grsmArea: r[8], outlet: r[9],
+        vendorName: r[10], kontrakStart: r[11], kontrakFinish: r[12], itemCount: r[13],
+        stMapping: r[14], stExecution: r[15], stConfirmation: r[16], statusFinal: r[17],
+        items: r[18] || []
+      };
+    });
+  }
+
+  function applyAllFilters() {
+    var q = (document.getElementById('globalSearch').value || '').trim().toLowerCase();
+    var dStart = document.getElementById('filterDateStart').value;
+    var dEnd = document.getElementById('filterDateEnd').value;
+
+    filteredRecords = allRecords.filter(function(r) {
+      if (dStart && r.tglVisit && r.tglVisit !== '-' && r.tglVisit < dStart) return false;
+      if (dEnd && r.tglVisit && r.tglVisit !== '-' && r.tglVisit > dEnd) return false;
+
+      if (q) {
+        var hay = [r.docNo, r.outlet, r.userCreate, r.vendorName, r.rsmArea, r.grsmArea].join(' ').toLowerCase();
+        var cachedItems = loadedDocItems[r.docNo] || r.items || [];
+        var itemMatch = cachedItems.some(function(it) {
+          return (String(it[0]) + ' ' + String(it[1])).toLowerCase().indexOf(q) !== -1;
+        });
+        if (hay.indexOf(q) === -1 && !itemMatch) return false;
+      }
+      return true;
+    });
+
+    currentPage = 1;
+    updateKPIs(filteredRecords);
+    renderTable();
+
+    var role = activeUser ? String(activeUser.role || '').toUpperCase() : '';
+    if (role === 'NFPM' && typeof renderNfpmRecap === 'function') {
+      renderNfpmRecap(getRoleFilteredBase('nfpm'));
+    } else if ((role === 'GRFPM' || role === 'GRSM') && typeof renderGrfpmRecap === 'function') {
+      renderGrfpmRecap(getRoleFilteredBase('grfpm'));
+    } else if ((role === 'RFPM' || role === 'RSM') && typeof renderRfpmRecap === 'function') {
+      renderRfpmRecap(getRoleFilteredBase('rfpm'));
+    } else if (role === 'CREATOR' && typeof renderCreatorRecap === 'function') {
+      renderCreatorRecap(getRoleFilteredBase('creator'));
+    } else if (role === 'VENDOR' && typeof renderVendorRecap === 'function') {
+      renderVendorRecap(getRoleFilteredBase('vendor'));
+    }
+  }
+
+  function updateKPIs(records) {
+    var total = records.length, mapDone = 0, excDone = 0, confDone = 0, finDone = 0;
+
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      var m = r.stMapping === 'Selesai';
+      var e = m && r.stExecution === 'Selesai';
+      var c = e && r.stConfirmation === 'Selesai';
+      if (m) mapDone++;
+      if (e) excDone++;
+      if (c) confDone++;
+      if (r.statusFinal === 'Selesai' || c) finDone++;
+    }
+
+    var mapPct = total > 0 ? Math.round((mapDone / total) * 100) : 0;
+    var excPct = mapDone > 0 ? Math.round((excDone / mapDone) * 100) : 0;
+    var confPct = excDone > 0 ? Math.round((confDone / excDone) * 100) : 0;
+    var finPct = total > 0 ? Math.round((finDone / total) * 100) : 0;
+
+    document.getElementById('kpiGrid').innerHTML =
+      buildKpiCard('Total Dokumen', total.toLocaleString('id-ID'), '● Approved', '100%', 100, 'bg-blue-600') +
+      buildKpiCard('1. Mapping', mapDone.toLocaleString('id-ID') + ' / ' + total.toLocaleString('id-ID'), (total - mapDone).toLocaleString('id-ID') + ' Pending', mapPct + '%', mapPct, 'bg-blue-500') +
+      buildKpiCard('2. Execution', excDone.toLocaleString('id-ID') + ' / ' + mapDone.toLocaleString('id-ID'), (mapDone - excDone).toLocaleString('id-ID') + ' Pending', excPct + '%', excPct, 'bg-cyan-500') +
+      buildKpiCard('3. Confirmation', confDone.toLocaleString('id-ID') + ' / ' + excDone.toLocaleString('id-ID'), (excDone - confDone).toLocaleString('id-ID') + ' Pending', confPct + '%', confPct, 'bg-emerald-500') +
+      buildKpiCard('Status Final Selesai', finDone.toLocaleString('id-ID'), (total - finDone).toLocaleString('id-ID') + ' Pending', finPct + '%', finPct, 'bg-teal-600');
+  }
+
+  function buildKpiCard(title, mainVal, subVal, pctText, pctNum, barColor) {
+    return '<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between">' +
+      '<div class="flex items-center justify-between text-xs font-medium text-slate-500">' +
+        '<span>' + title + '</span>' +
+        '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700">' + pctText + '</span>' +
+      '</div>' +
+      '<div class="text-2xl font-bold text-slate-900 mt-2 tabular-nums">' + mainVal + '</div>' +
+      '<div class="text-xs text-slate-500 mt-1">' + subVal + '</div>' +
+      '<div class="w-full h-1.5 bg-slate-100 rounded-full mt-3 overflow-hidden">' +
+        '<div class="h-full ' + barColor + ' rounded-full transition-all duration-300" style="width:' + pctNum + '%"></div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  // ============================================================================
+  // SHARED RECAP ENGINE (SVG CHART + TOP ACCENT TABLE + DRILL-DOWN)
+  // ============================================================================
+  var roleRecapStores = {};
+
+  function getOrCreateRecapStore(prefix) {
+    if (!roleRecapStores[prefix]) {
+      roleRecapStores[prefix] = {
+        baseRecords: [],
+        index: {},
+        selectedEntity: '',
+        selectedPeriodKey: ''
+      };
+    }
+    return roleRecapStores[prefix];
+  }
+
+  function parseRecapYearMonth(r) {
+    if (r._recapYmKey) {
+      return { key: r._recapYmKey, sortVal: r._recapYmSort, label: r._recapYmLabel };
+    }
+    var yearNum = 0;
+    var monthNum = 0;
+
+    var tv = String(r.tglVisit || '').trim();
+    if (tv.length >= 7 && tv.charAt(4) === '-') {
+      yearNum = Number(tv.slice(0, 4)) || 0;
+      monthNum = Number(tv.slice(5, 7)) || 0;
+    }
+
+    if (!yearNum) {
+      var yRaw = Number(String(r.tahun || '').replace(/\D/g, ''));
+      if (yRaw > 0) yearNum = yRaw < 100 ? (2000 + yRaw) : yRaw;
+    }
+    if (!monthNum) {
+      var bStr = String(r.bulan || '').trim().toLowerCase();
+      var bNum = Number(bStr);
+      if (bNum >= 1 && bNum <= 12) {
+        monthNum = bNum;
+      } else if (bStr && RECAP_MONTH_LOOKUP[bStr]) {
+        monthNum = RECAP_MONTH_LOOKUP[bStr];
+      }
+    }
+
+    if (yearNum > 0 && monthNum >= 1 && monthNum <= 12) {
+      var mm = monthNum < 10 ? ('0' + monthNum) : String(monthNum);
+      var yyShort = String(yearNum).slice(-2);
+      return {
+        key: yearNum + '-' + mm,
+        sortVal: (yearNum * 100) + monthNum,
+        label: RECAP_MONTH_NAMES[monthNum] + ' ' + yyShort + ' (' + yearNum + ')'
+      };
+    }
+
+    return {
+      key: 'UNKNOWN',
+      sortVal: 999999,
+      label: 'Periode Tidak Diketahui'
+    };
+  }
+
+  function initRoleRecapStore(prefix, records, groupField, fallbackLabel, badgeId, btnResetId, renderFn) {
+    var store = getOrCreateRecapStore(prefix);
+    store.baseRecords = records.slice();
+    store.selectedEntity = '';
+    store.selectedPeriodKey = '';
+    store.index = {};
+
+    for (var i = 0; i < store.baseRecords.length; i++) {
+      var r = store.baseRecords[i];
+      var entity = String(r[groupField] || fallbackLabel).trim() || fallbackLabel;
+      var ym = parseRecapYearMonth(r);
+      r._recapEntity = entity;
+      r._recapYmKey = ym.key;
+      r._recapYmLabel = ym.label;
+      r._recapYmSort = ym.sortVal;
+
+      if (!store.index[entity]) {
+        store.index[entity] = { all: [], byPeriod: {} };
+      }
+      store.index[entity].all.push(r);
+      if (!store.index[entity].byPeriod[ym.key]) {
+        store.index[entity].byPeriod[ym.key] = [];
+      }
+      store.index[entity].byPeriod[ym.key].push(r);
+    }
+
+    var badge = document.getElementById(badgeId);
+    var btnReset = document.getElementById(btnResetId);
+    if (badge) badge.classList.add('hidden');
+    if (btnReset) btnReset.classList.add('hidden');
+    renderFn(store.baseRecords);
+  }
+
+  function getRoleFilteredBase(prefix) {
+    var store = getOrCreateRecapStore(prefix);
+    var q = (document.getElementById('globalSearch').value || '').trim().toLowerCase();
+    var dStart = document.getElementById('filterDateStart').value;
+    var dEnd = document.getElementById('filterDateEnd').value;
+
+    if (!q && !dStart && !dEnd) {
+      return store.baseRecords;
+    }
+
+    return store.baseRecords.filter(function(r) {
+      if (dStart && r.tglVisit && r.tglVisit !== '-' && r.tglVisit < dStart) return false;
+      if (dEnd && r.tglVisit && r.tglVisit !== '-' && r.tglVisit > dEnd) return false;
+      if (q) {
+        var hay = [r.docNo, r.outlet, r.userCreate, r.vendorName, r.rsmArea, r.grsmArea].join(' ').toLowerCase();
+        var cachedItems = loadedDocItems[r.docNo] ? loadedDocItems[r.docNo] : (r.items || []);
+        var itemMatch = cachedItems.some(function(it) {
+          return (String(it[0]) + ' ' + String(it[1])).toLowerCase().indexOf(q) !== -1;
+        });
+        if (hay.indexOf(q) === -1 && !itemMatch) return false;
+      }
+      return true;
+    });
+  }
+
+  function applyRoleRecapSelection(prefix, badgeId, btnResetId, periodLabel) {
+    var store = getOrCreateRecapStore(prefix);
+    var badge = document.getElementById(badgeId);
+    var btnReset = document.getElementById(btnResetId);
+
+    if (!store.selectedEntity) {
+      if (badge) badge.classList.add('hidden');
+      if (btnReset) btnReset.classList.add('hidden');
+      allRecords = store.baseRecords.slice();
+      applyAllFilters();
+      return;
+    }
+
+    if (badge) {
+      badge.textContent = 'Filter: ' + store.selectedEntity + (periodLabel ? (' · ' + periodLabel) : '');
+      badge.classList.remove('hidden');
+    }
+    if (btnReset) btnReset.classList.remove('hidden');
+
+    var indexed = store.index[store.selectedEntity];
+    if (indexed) {
+      if (store.selectedPeriodKey && indexed.byPeriod[store.selectedPeriodKey]) {
+        allRecords = indexed.byPeriod[store.selectedPeriodKey].slice();
+      } else {
+        allRecords = indexed.all.slice();
+      }
+    } else {
+      allRecords = [];
+    }
+
+    applyAllFilters();
+  }
+
+  function toggleRoleEntityFilter(prefix, entityName, badgeId, btnResetId) {
+    var store = getOrCreateRecapStore(prefix);
+    if (store.selectedEntity === entityName) {
+      store.selectedEntity = '';
+      store.selectedPeriodKey = '';
+      applyRoleRecapSelection(prefix, badgeId, btnResetId, '');
+      return;
+    }
+    store.selectedEntity = entityName;
+    store.selectedPeriodKey = '';
+    applyRoleRecapSelection(prefix, badgeId, btnResetId, '');
+  }
+
+  function toggleRoleMonthFilter(prefix, periodKey, periodLabel, badgeId, btnResetId) {
+    var store = getOrCreateRecapStore(prefix);
+    if (store.selectedPeriodKey === periodKey) {
+      store.selectedPeriodKey = '';
+      applyRoleRecapSelection(prefix, badgeId, btnResetId, '');
+      return;
+    }
+    store.selectedPeriodKey = periodKey;
+    applyRoleRecapSelection(prefix, badgeId, btnResetId, periodLabel);
+  }
+
+  function resetRoleEntityFilter(prefix, badgeId, btnResetId) {
+    var store = getOrCreateRecapStore(prefix);
+    store.selectedEntity = '';
+    store.selectedPeriodKey = '';
+    applyRoleRecapSelection(prefix, badgeId, btnResetId, '');
+  }
+
+  function formatShortRecapLabel(rawName) {
+    var s = String(rawName || '').trim();
+    var mDash = s.match(/^\w+\s*-\s*(.+)$/);
+    if (mDash) {
+      var nameOnly = mDash[1].trim();
+      return nameOnly.length > 20 ? (nameOnly.slice(0, 18) + '…') : nameOnly;
+    }
+    return s.length > 22 ? (s.slice(0, 20) + '…') : s;
+  }
+
+  function renderRecapPctCell(num, den) {
+    if (!den || den <= 0) {
+      return '<span class="recap-pct-normal">0,00%</span>';
+    }
+    var val = (num / den) * 100;
+    var text = val.toFixed(2).replace('.', ',') + '%';
+    var cls = val > 80 ? 'recap-pct-high' : 'recap-pct-normal';
+    return '<span class="' + cls + '">' + text + '</span>';
+  }
+
+  function formatRecapNumIndo(n) {
+    return Number(n || 0).toLocaleString('id-ID');
+  }
+
+  function renderModernSvgRecap(opts) {
+    var prefix = opts.prefix;
+    var records = opts.records || [];
+    var groupField = opts.groupField;
+    var fallbackLabel = opts.fallbackLabel;
+    var unitPlural = opts.unitPlural;
+    var chartContainerId = opts.chartContainerId;
+    var tableBodyId = opts.tableBodyId;
+    var countBadgeId = opts.countBadgeId;
+    var badgeId = opts.badgeId;
+    var btnResetId = opts.btnResetId;
+
+    var store = getOrCreateRecapStore(prefix);
+    var tbody = document.getElementById(tableBodyId);
+    var countBadge = document.getElementById(countBadgeId);
+    var chartContainer = document.getElementById(chartContainerId);
+    if (!tbody) return;
+
+    var map = {};
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      var key = r._recapEntity || String(r[groupField] || fallbackLabel).trim() || fallbackLabel;
+      if (!map[key]) {
+        map[key] = {
+          entity: key,
+          total: 0,
+          mapDone: 0,
+          excDone: 0,
+          confDone: 0,
+          periodMap: {}
+        };
+      }
+      var g = map[key];
+
+      var m = r.stMapping === 'Selesai';
+      var e = m && r.stExecution === 'Selesai';
+      var c = e && r.stConfirmation === 'Selesai';
+
+      g.total++;
+      if (m) g.mapDone++;
+      if (e) g.excDone++;
+      if (c) g.confDone++;
+
+      var ym = parseRecapYearMonth(r);
+      if (!g.periodMap[ym.key]) {
+        g.periodMap[ym.key] = {
+          key: ym.key,
+          sortVal: ym.sortVal,
+          label: ym.label,
+          total: 0,
+          mapDone: 0,
+          excDone: 0,
+          confDone: 0
+        };
+      }
+      var pm = g.periodMap[ym.key];
+      pm.total++;
+      if (m) pm.mapDone++;
+      if (e) pm.excDone++;
+      if (c) pm.confDone++;
+    }
+
+    var list = Object.keys(map).map(function(k) { return map[k]; });
+    list.sort(function(a, b) {
+      if (b.total !== a.total) return b.total - a.total;
+      return a.entity.localeCompare(b.entity);
+    });
+
+    // 1. RENDER GRAFIK SVG
+    if (chartContainer) {
+      if (list.length === 0) {
+        chartContainer.innerHTML = '<div style="padding:24px; text-align:center; color:#94a3b8; font-size:12px;">Tidak ada data ' + escapeHtml(unitPlural) + ' untuk ditampilkan pada grafik.</div>';
+      } else {
+        var svgW = Math.max(920, list.length * 135);
+        var svgH = 210;
+        var padLeft = 48;
+        var padRight = 20;
+        var padTop = 16;
+        var padBottom = 32;
+        var plotW = svgW - padLeft - padRight;
+        var plotH = svgH - padTop - padBottom;
+
+        var maxVol = 0;
+        for (var idxM = 0; idxM < list.length; idxM++) {
+          if (list[idxM].total > maxVol) maxVol = list[idxM].total;
+        }
+        if (maxVol <= 0) maxVol = 10;
+
+        var targetTop = Math.ceil(maxVol * 1.06);
+        var rawStep = Math.ceil(targetTop / 3);
+        var stepBase = rawStep >= 1000 ? 500 : (rawStep >= 100 ? 100 : (rawStep >= 10 ? 10 : 1));
+        var niceStep = Math.ceil(rawStep / stepBase) * stepBase;
+        if (niceStep <= 0) niceStep = 1;
+        var yMax = niceStep * 3;
+
+        var parts = [];
+        parts.push('<svg viewBox="0 0 ' + svgW + ' ' + svgH + '" style="width:' + (list.length > 7 ? (svgW + 'px') : '100%') + '; min-width:760px; height:auto; display:block;">');
+
+        for (var gr = 0; gr <= 3; gr++) {
+          var yVal = niceStep * gr;
+          var yPos = padTop + plotH - ((yVal / yMax) * plotH);
+          parts.push('<line x1="' + padLeft + '" y1="' + yPos.toFixed(1) + '" x2="' + (svgW - padRight) + '" y2="' + yPos.toFixed(1) + '" stroke="#e2e8f0" stroke-width="1" ' + (gr === 0 ? '' : 'stroke-dasharray="3,3"') + ' />');
+          parts.push('<text x="' + (padLeft - 8) + '" y="' + (yPos + 4).toFixed(1) + '" text-anchor="end" fill="#64748b" font-size="10" font-weight="600">' + formatRecapNumIndo(yVal) + '</text>');
+        }
+
+        var slotW = plotW / list.length;
+        var barW = Math.min(28, Math.max(14, (slotW - 26) / 4));
+        var barGap = 4;
+        var groupTotalW = (barW * 4) + (barGap * 3);
+
+        for (var idx = 0; idx < list.length; idx++) {
+          var item = list[idx];
+          var centerX = padLeft + (slotW * idx) + (slotW / 2);
+          var startX = centerX - (groupTotalW / 2);
+          var isSelected = (store.selectedEntity === item.entity);
+
+          if (isSelected) {
+            parts.push('<rect x="' + (padLeft + slotW * idx + 4).toFixed(1) + '" y="' + (padTop - 6) + '" width="' + (slotW - 8).toFixed(1) + '" height="' + (plotH + 30) + '" rx="8" fill="#eef2ff" />');
+          }
+
+          var bars = [
+            { val: item.total, fill: '#64748b' },
+            { val: item.mapDone, fill: '#4f46e5' },
+            { val: item.excDone, fill: '#0ea5e9' },
+            { val: item.confDone, fill: '#10b981' }
+          ];
+
+          for (var b = 0; b < 4; b++) {
+            var bv = bars[b].val;
+            var bh = Math.max(bv > 0 ? 3 : 0, (bv / yMax) * plotH);
+            var bx = startX + b * (barW + barGap);
+            var by = padTop + plotH - bh;
+
+            parts.push('<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="3.5" fill="' + bars[b].fill + '" style="cursor:pointer;" onclick="toggleRoleEntityFilter(\'' + escapeAttr(prefix) + '\', \'' + escapeAttr(item.entity) + '\', \'' + escapeAttr(badgeId) + '\', \'' + escapeAttr(btnResetId) + '\')" />');
+
+            if (bv > 0) {
+              var labelStr = formatRecapNumIndo(bv);
+              if (bh >= 20 && barW >= 18) {
+                parts.push('<text x="' + (bx + barW / 2).toFixed(1) + '" y="' + (by + bh / 2 + 3.5).toFixed(1) + '" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700" style="pointer-events:none;">' + labelStr + '</text>');
+              } else {
+                parts.push('<text x="' + (bx + barW / 2).toFixed(1) + '" y="' + (by - 4).toFixed(1) + '" text-anchor="middle" fill="#334155" font-size="9" font-weight="700" style="pointer-events:none;">' + labelStr + '</text>');
+              }
+            }
+          }
+
+          var shortName = formatShortRecapLabel(item.entity);
+          parts.push('<text x="' + centerX.toFixed(1) + '" y="' + (padTop + plotH + 18) + '" text-anchor="middle" fill="' + (isSelected ? '#312e81' : '#1e293b') + '" font-size="10.5" font-weight="' + (isSelected ? '800' : '700') + '" style="cursor:pointer;" onclick="toggleRoleEntityFilter(\'' + escapeAttr(prefix) + '\', \'' + escapeAttr(item.entity) + '\', \'' + escapeAttr(badgeId) + '\', \'' + escapeAttr(btnResetId) + '\')">' + escapeHtml(shortName) + '</text>');
+        }
+
+        parts.push('</svg>');
+        chartContainer.innerHTML = parts.join('');
+      }
+    }
+
+    // 2. RENDER TABEL TOP ACCENT BAR
+    if (countBadge) countBadge.textContent = list.length + ' ' + unitPlural;
+
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="11" style="padding:24px; text-align:center; color:#94a3b8;">Tidak ada data ' + escapeHtml(unitPlural) + ' untuk ditampilkan.</td></tr>';
+      return;
+    }
+
+    var sumTotal = 0, sumMap = 0, sumExc = 0, sumConf = 0;
+    var rowsHtml = [];
+
+    for (var j = 0; j < list.length; j++) {
+      var item = list[j];
+      var isSelected = (store.selectedEntity === item.entity);
+
+      var gapMap = Math.max(0, item.total - item.mapDone);
+      var gapExc = Math.max(0, item.mapDone - item.excDone);
+      var gapConf = Math.max(0, item.excDone - item.confDone);
+
+      sumTotal += item.total;
+      sumMap += item.mapDone;
+      sumExc += item.excDone;
+      sumConf += item.confDone;
+
+      var rowClass = isSelected ? 'recap-row recap-row-active' : 'recap-row';
+
+      rowsHtml.push(
+        '<tr onclick="toggleRoleEntityFilter(\'' + escapeAttr(prefix) + '\', \'' + escapeAttr(item.entity) + '\', \'' + escapeAttr(badgeId) + '\', \'' + escapeAttr(btnResetId) + '\')" class="' + rowClass + '">' +
+          '<td style="padding-left:16px; font-weight:600; color:#0f172a;">' +
+            '<span style="display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:4px; margin-right:8px; font-size:9px; background:' + (isSelected ? '#e0e7ff' : '#eff6ff') + '; color:' + (isSelected ? '#4338ca' : '#2563eb') + '; border:1px solid ' + (isSelected ? '#c7d2fe' : '#bfdbfe') + ';">' +
+              (isSelected ? '▼' : '▶') +
+            '</span>' +
+            escapeHtml(item.entity) +
+          '</td>' +
+          '<td class="recap-center recap-sep-left" style="font-weight:700; color:#0f172a;">' + formatRecapNumIndo(item.total) + '</td>' +
+          '<td class="recap-center recap-sep-left" style="font-weight:600; color:#0f172a;">' + formatRecapNumIndo(item.mapDone) + '</td>' +
+          '<td class="recap-center">' + renderRecapPctCell(item.mapDone, item.total) + '</td>' +
+          '<td class="recap-center recap-gap">' + formatRecapNumIndo(gapMap) + '</td>' +
+          '<td class="recap-center recap-sep-left" style="font-weight:600; color:#0f172a;">' + formatRecapNumIndo(item.excDone) + '</td>' +
+          '<td class="recap-center">' + renderRecapPctCell(item.excDone, item.mapDone) + '</td>' +
+          '<td class="recap-center recap-gap">' + formatRecapNumIndo(gapExc) + '</td>' +
+          '<td class="recap-center recap-sep-left" style="font-weight:600; color:#0f172a;">' + formatRecapNumIndo(item.confDone) + '</td>' +
+          '<td class="recap-center">' + renderRecapPctCell(item.confDone, item.excDone) + '</td>' +
+          '<td class="recap-center recap-gap">' + formatRecapNumIndo(gapConf) + '</td>' +
+        '</tr>'
+      );
+
+      if (isSelected) {
+        var periods = Object.keys(item.periodMap).map(function(k) { return item.periodMap[k]; });
+        periods.sort(function(a, b) { return a.sortVal - b.sortVal; });
+
+        if (periods.length === 0) {
+          rowsHtml.push('<tr class="recap-month-row"><td colspan="11" style="padding-left:40px; color:#94a3b8;">Tidak ada rincian bulan</td></tr>');
+        } else {
+          for (var pIdx = 0; pIdx < periods.length; pIdx++) {
+            var p = periods[pIdx];
+            var pGapMap = Math.max(0, p.total - p.mapDone);
+            var pGapExc = Math.max(0, p.mapDone - p.excDone);
+            var pGapConf = Math.max(0, p.excDone - p.confDone);
+            var isMonthSelected = (store.selectedPeriodKey === p.key);
+            var mRowClass = isMonthSelected ? 'recap-month-row recap-month-row-active' : 'recap-month-row';
+
+            rowsHtml.push(
+              '<tr onclick="event.stopPropagation(); toggleRoleMonthFilter(\'' + escapeAttr(prefix) + '\', \'' + escapeAttr(p.key) + '\', \'' + escapeAttr(p.label) + '\', \'' + escapeAttr(badgeId) + '\', \'' + escapeAttr(btnResetId) + '\')" class="' + mRowClass + '">' +
+                '<td style="padding-left:40px; font-weight:600; color:#334155;">' +
+                  '<span style="display:inline-block; width:6px; height:6px; border-radius:9999px; margin-right:8px; vertical-align:middle; background:' + (isMonthSelected ? '#4f46e5' : '#94a3b8') + ';"></span>' +
+                  escapeHtml(p.label) +
+                '</td>' +
+                '<td class="recap-center recap-sep-left" style="font-weight:700; color:#0f172a;">' + formatRecapNumIndo(p.total) + '</td>' +
+                '<td class="recap-center recap-sep-left" style="font-weight:600; color:#0f172a;">' + formatRecapNumIndo(p.mapDone) + '</td>' +
+                '<td class="recap-center">' + renderRecapPctCell(p.mapDone, p.total) + '</td>' +
+                '<td class="recap-center recap-gap">' + formatRecapNumIndo(pGapMap) + '</td>' +
+                '<td class="recap-center recap-sep-left" style="font-weight:600; color:#0f172a;">' + formatRecapNumIndo(p.excDone) + '</td>' +
+                '<td class="recap-center">' + renderRecapPctCell(p.excDone, p.mapDone) + '</td>' +
+                '<td class="recap-center recap-gap">' + formatRecapNumIndo(pGapExc) + '</td>' +
+                '<td class="recap-center recap-sep-left" style="font-weight:600; color:#0f172a;">' + formatRecapNumIndo(p.confDone) + '</td>' +
+                '<td class="recap-center">' + renderRecapPctCell(p.confDone, p.excDone) + '</td>' +
+                '<td class="recap-center recap-gap">' + formatRecapNumIndo(pGapConf) + '</td>' +
+              '</tr>'
+            );
+          }
+        }
+      }
+    }
+
+    var totGapMap = Math.max(0, sumTotal - sumMap);
+    var totGapExc = Math.max(0, sumMap - sumExc);
+    var totGapConf = Math.max(0, sumExc - sumConf);
+
+    rowsHtml.push(
+      '<tr class="recap-total-row">' +
+        '<td style="text-align:center;">TOTAL</td>' +
+        '<td class="recap-center recap-sep-left">' + formatRecapNumIndo(sumTotal) + '</td>' +
+        '<td class="recap-center recap-sep-left">' + formatRecapNumIndo(sumMap) + '</td>' +
+        '<td class="recap-center">' + renderRecapPctCell(sumMap, sumTotal) + '</td>' +
+        '<td class="recap-center recap-gap">' + formatRecapNumIndo(totGapMap) + '</td>' +
+        '<td class="recap-center recap-sep-left">' + formatRecapNumIndo(sumExc) + '</td>' +
+        '<td class="recap-center">' + renderRecapPctCell(sumExc, sumMap) + '</td>' +
+        '<td class="recap-center recap-gap">' + formatRecapNumIndo(totGapExc) + '</td>' +
+        '<td class="recap-center recap-sep-left">' + formatRecapNumIndo(sumConf) + '</td>' +
+        '<td class="recap-center">' + renderRecapPctCell(sumConf, sumExc) + '</td>' +
+        '<td class="recap-center recap-gap">' + formatRecapNumIndo(totGapConf) + '</td>' +
+      '</tr>'
+    );
+
+    tbody.innerHTML = rowsHtml.join('');
+  }
+
+  // ============================================================================
+  // MAIN DOCUMENT TABLE & DETAIL ITEMS
+  // ============================================================================
+  function statusBadgeHtml(st, isFinalCol) {
+    if (!st || st === '-') return '<span class="text-slate-400 font-medium">-</span>';
+    if (st === 'Selesai') {
+      var icon = isFinalCol ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 inline-block"></span>' : '✓ ';
+      return '<span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">' + icon + 'Selesai</span>';
+    }
+    return '<span class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-600 border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 mr-1.5 inline-block"></span>Pending</span>';
+  }
+
+  function miniItemStageBadge(label, st) {
+    if (!st || st === '-') {
+      return '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-400 border border-slate-200">' + label + ' -</span>';
+    }
+    if (st === 'Selesai') {
+      return '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ ' + label + '</span>';
+    }
+    return '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-600 border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 mr-1 inline-block"></span>' + label + '</span>';
+  }
+
+  function renderDurationBadgeHtml(execDateStr, confDateStr) {
+    if (!execDateStr || execDateStr === '-') return '<span class="text-slate-400 text-xs">-</span>';
+    var start = new Date(execDateStr + 'T00:00:00');
+    if (isNaN(start.getTime())) return '<span class="text-slate-400 text-xs">-</span>';
+
+    var isOngoing = !confDateStr || confDateStr === '-';
+    var end = isOngoing ? new Date() : new Date(confDateStr + 'T00:00:00');
+    if (isNaN(end.getTime())) return '<span class="text-slate-400 text-xs">-</span>';
+
+    var diffDays = Math.max(0, Math.floor((end.getTime() - start.getTime()) / 86400000));
+    if (!isOngoing) {
+      return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">' + diffDays + ' hari</span>';
+    }
+    return '<div class="inline-flex flex-col items-center">' +
+      '<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 tabular-nums">' + diffDays + ' hari</span>' +
+      '<span class="text-[10px] text-slate-400 mt-0.5">s.d. hari ini</span>' +
+    '</div>';
+  }
+
+  function prefetchPageItemsInBackground(slice) {
+    var docNos = [];
+    for (var i = 0; i < slice.length; i++) docNos.push(slice[i].docNo);
+    if (docNos.length > 0) fetchMissingDocItems(docNos);
+  }
+
+  function renderTable() {
+    var tbody = document.getElementById('docTableBody');
+    var total = filteredRecords.length;
+    var totalPages = Math.max(1, Math.ceil(total / pageSize));
+    if (currentPage > totalPages) currentPage = totalPages;
+
+    document.getElementById('tableCountInfo').innerHTML =
+      'Menampilkan <strong class="text-blue-600 font-bold">' + total.toLocaleString('id-ID') + '</strong> dokumen <span class="text-slate-400">· Klik baris untuk rincian item</span>';
+    document.getElementById('pageIndicator').textContent = 'Hal ' + currentPage + ' / ' + totalPages;
+    document.getElementById('btnPrevPage').disabled = currentPage <= 1;
+    document.getElementById('btnNextPage').disabled = currentPage >= totalPages;
+
+    if (total === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="py-10 text-center text-slate-400">Tidak ada data dokumen yang sesuai dengan filter.</td></tr>';
+      return;
+    }
+
+    var startIdx = (currentPage - 1) * pageSize;
+    var slice = filteredRecords.slice(startIdx, startIdx + pageSize);
+    prefetchPageItemsInBackground(slice);
+
+    var html = [];
+    for (var i = 0; i < slice.length; i++) {
+      var r = slice[i];
+      var isOpen = !!expandedDocs[r.docNo];
+      var showVendorSub = activeUser && activeUser.role !== 'VENDOR';
+      var countDisplay = r.itemCount > 0 ? r.itemCount : ((loadedDocItems[r.docNo] || r.items || []).length);
+
+      var subMetaHtml = '<span class="text-blue-600 font-medium">' + escapeHtml(r.userCreate) + '</span>';
+      if (showVendorSub && r.vendorName && r.vendorName !== '-') {
+        subMetaHtml += ' <span class="text-slate-400">· ' + escapeHtml(r.vendorName) + '</span>';
+      }
+
+      var leftBorderStyle = isOpen ? 'border-left: 3.5px solid #2563eb;' : 'border-left: 3.5px solid transparent;';
+      var rowBgClass = isOpen ? 'bg-blue-50/45' : 'bg-white hover:bg-slate-50/80';
+
+      html.push(
+        '<tr onclick="toggleDocRow(\'' + escapeAttr(r.docNo) + '\')" class="' + rowBgClass + ' cursor-pointer transition border-t border-slate-200">' +
+          '<td class="py-3.5 px-4 font-bold text-slate-900 whitespace-nowrap" style="' + leftBorderStyle + '">' +
+            '<div class="flex items-center gap-2.5">' +
+              '<span class="tracking-tight text-[13px]">' + escapeHtml(r.docNo) + '</span>' +
+              (countDisplay > 0
+                ? '<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">' + countDisplay + ' Item</span>'
+                : '') +
+            '</div>' +
+          '</td>' +
+          '<td class="py-3.5 px-4">' +
+            '<div class="font-bold text-slate-800 text-[13px]">' + escapeHtml(r.outlet) + '</div>' +
+            '<div class="text-[11px] mt-0.5">' + subMetaHtml + '</div>' +
+          '</td>' +
+          '<td class="py-3.5 px-4 text-center">' + statusBadgeHtml(r.stMapping, false) + '</td>' +
+          '<td class="py-3.5 px-4 text-center">' + statusBadgeHtml(r.stExecution, false) + '</td>' +
+          '<td class="py-3.5 px-4 text-center">' + statusBadgeHtml(r.stConfirmation, false) + '</td>' +
+          '<td class="py-3.5 px-4">' +
+            '<div class="flex items-center justify-between gap-3">' +
+              '<div>' + statusBadgeHtml(r.statusFinal, true) + '</div>' +
+              '<span class="text-blue-600 text-xs font-bold">' + (isOpen ? '⌃' : '⌄') + '</span>' +
+            '</div>' +
+          '</td>' +
+        '</tr>'
+      );
+
+      if (isOpen) {
+        html.push(renderSubDetailRow(r));
+      }
+    }
+
+    tbody.innerHTML = html.join('');
+  }
+
+  function renderSubDetailRow(r) {
+    if (loadingDocItems[r.docNo] && !loadedDocItems[r.docNo]) {
+      return '<tr class="bg-slate-50/80"><td colspan="6" class="p-4 text-center text-xs text-slate-400">Menyiapkan rincian item...</td></tr>';
+    }
+
+    var itemsList = loadedDocItems[r.docNo] || r.items || [];
+    var itemRows = itemsList.map(function(it) {
+      var qtyDeal = Number(it[2] || 0);
+      var execQty = Number(it[3] || 0);
+      var execDate = String(it[4] || '-');
+      var confQty = Number(it[5] || 0);
+      var confDate = String(it[6] || '-');
+
+      var execPct = qtyDeal > 0 ? Math.min(100, Math.round((execQty / qtyDeal) * 100)) : (execQty > 0 ? 100 : 0);
+      var confDenom = execQty > 0 ? execQty : qtyDeal;
+      var confPct = confDenom > 0 ? Math.min(100, Math.round((confQty / confDenom) * 100)) : (confQty > 0 ? 100 : 0);
+
+      var durHtml = renderDurationBadgeHtml(execDate, confDate);
+      var statusPills =
+        '<div class="inline-flex items-center gap-1.5">' +
+          miniItemStageBadge('Map', it[7]) +
+          miniItemStageBadge('Exc', it[8]) +
+          miniItemStageBadge('Conf', it[9]) +
+        '</div>';
+
+      return '<tr class="border-t border-slate-100 text-[12px] bg-white hover:bg-slate-50/60">' +
+        '<td class="py-3 px-4 font-bold text-slate-800 whitespace-nowrap">' + escapeHtml(it[0]) + '</td>' +
+        '<td class="py-3 px-4 font-medium text-slate-600 whitespace-nowrap">' + escapeHtml(it[1]) + '</td>' +
+        '<td class="py-3 px-4 font-bold text-slate-900 tabular-nums whitespace-nowrap">' + qtyDeal.toLocaleString('id-ID') + '</td>' +
+        '<td class="py-3 px-4 whitespace-nowrap" style="min-width:165px;">' +
+          '<div class="flex items-baseline justify-between gap-3 tabular-nums">' +
+            '<span class="font-bold text-blue-600">' + execQty.toLocaleString('id-ID') + '</span>' +
+            '<span class="text-[11px] text-slate-500">' + escapeHtml(execDate) + '</span>' +
+          '</div>' +
+          '<div class="w-full h-1 bg-slate-100 rounded-full mt-1.5 overflow-hidden">' +
+            '<div class="h-full bg-blue-600 rounded-full" style="width:' + execPct + '%"></div>' +
+          '</div>' +
+        '</td>' +
+        '<td class="py-3 px-4 whitespace-nowrap" style="min-width:165px;">' +
+          '<div class="flex items-baseline justify-between gap-3 tabular-nums">' +
+            '<span class="font-bold text-emerald-600">' + confQty.toLocaleString('id-ID') + '</span>' +
+            '<span class="text-[11px] text-slate-500">' + escapeHtml(confDate) + '</span>' +
+          '</div>' +
+          '<div class="w-full h-1 bg-slate-100 rounded-full mt-1.5 overflow-hidden">' +
+            '<div class="h-full bg-emerald-500 rounded-full" style="width:' + confPct + '%"></div>' +
+          '</div>' +
+        '</td>' +
+        '<td class="py-3 px-4 text-center whitespace-nowrap">' + durHtml + '</td>' +
+        '<td class="py-3 px-4 text-center whitespace-nowrap">' + statusPills + '</td>' +
+      '</tr>';
+    }).join('');
+
+    return '<tr class="bg-slate-50/70">' +
+      '<td colspan="6" class="px-4 py-3" style="border-left: 3.5px solid #2563eb;">' +
+        '<div class="bg-white rounded-xl border border-slate-200 overflow-x-auto shadow-xs">' +
+          '<table class="w-full text-left border-collapse">' +
+            '<thead>' +
+              '<tr class="bg-slate-50/90 text-[10.5px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">' +
+                '<th class="py-2.5 px-4">Type Act</th>' +
+                '<th class="py-2.5 px-4">Type Deal</th>' +
+                '<th class="py-2.5 px-4">Qty Deal</th>' +
+                '<th class="py-2.5 px-4">Exec Qty & Tgl</th>' +
+                '<th class="py-2.5 px-4">Conf Qty & Tgl</th>' +
+                '<th class="py-2.5 px-4 text-center">Duration Confirmation</th>' +
+                '<th class="py-2.5 px-4 text-center">Status Item</th>' +
+              '</tr>' +
+            '</thead>' +
+            '<tbody>' + (itemRows || '<tr><td colspan="7" class="py-4 px-4 text-center text-slate-400">Tidak ada rincian item</td></tr>') + '</tbody>' +
+          '</table>' +
+        '</div>' +
+      '</td>' +
+    '</tr>';
+  }
+
+  function fetchMissingDocItems(docNos) {
+    var missing = [];
+    for (var i = 0; i < docNos.length; i++) {
+      var d = docNos[i];
+      if (!loadedDocItems[d] && !loadingDocItems[d]) {
+        loadingDocItems[d] = true;
+        missing.push(d);
+      }
+    }
+    if (missing.length === 0) return;
+
+    google.script.run
+      .withSuccessHandler(function(map) {
+        var needsReRender = false;
+        for (var j = 0; j < missing.length; j++) {
+          var key = missing[j];
+          delete loadingDocItems[key];
+          loadedDocItems[key] = (map && map[key]) ? map[key] : [];
+          if (expandedDocs[key]) needsReRender = true;
+        }
+        if (needsReRender) renderTable();
+      })
+      .withFailureHandler(function() {
+        var needsReRender = false;
+        for (var j = 0; j < missing.length; j++) {
+          var key = missing[j];
+          delete loadingDocItems[key];
+          if (expandedDocs[key]) needsReRender = true;
+        }
+        if (needsReRender) renderTable();
+      })
+      .getDocItemsBatch(missing);
+  }
+
+  function toggleDocRow(docNo) {
+    expandedDocs[docNo] = !expandedDocs[docNo];
+    if (expandedDocs[docNo] && !loadedDocItems[docNo]) {
+      fetchMissingDocItems([docNo]);
+    }
+    renderTable();
+  }
+
+  function toggleExpandAll() {
+    expandAllState = !expandAllState;
+    var startIdx = (currentPage - 1) * pageSize;
+    var slice = filteredRecords.slice(startIdx, startIdx + pageSize);
+    var toFetch = [];
+
+    for (var i = 0; i < slice.length; i++) {
+      var d = slice[i].docNo;
+      expandedDocs[d] = expandAllState;
+      if (expandAllState && !loadedDocItems[d]) {
+        toFetch.push(d);
+      }
+    }
+    document.getElementById('btnExpandAll').textContent = expandAllState ? 'Tutup Semua' : 'Buka Semua';
+    if (toFetch.length > 0) {
+      fetchMissingDocItems(toFetch);
+    }
+    renderTable();
+  }
+
+  function changePageSize() {
+    pageSize = Number(document.getElementById('pageSizeSelect').value) || 10;
+    currentPage = 1;
+    renderTable();
+  }
+
+  function prevPage() { if (currentPage > 1) { currentPage--; renderTable(); } }
+  function nextPage() { currentPage++; renderTable(); }
+
+  function refreshCurrentRole() {
+    if (!activeUser) return;
+    try { localStorage.removeItem(getLocalCacheKey(activeUser.userId)); } catch (e) {}
+    var prevText = document.getElementById('badgeLive').textContent;
+    document.getElementById('badgeLive').textContent = '● Memperbarui database...';
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.success) {
+          try { localStorage.setItem(getLocalCacheKey(activeUser.userId), JSON.stringify(res)); } catch (e2) {}
+          renderRoleDashboard(res);
+        } else {
+          document.getElementById('badgeLive').textContent = prevText;
+        }
+      })
+      .withFailureHandler(function() {
+        document.getElementById('badgeLive').textContent = prevText;
+      })
+      .loginAndGetDashboard(activeUser.userId, true);
+  }
+
+  function logoutPortal() {
+    activeUser = null;
+    allRecords = [];
+    filteredRecords = [];
+    document.getElementById('dashboardWrapper').classList.add('hidden');
+    document.getElementById('loginScreen').classList.remove('hidden');
+  }
+
+  function exportRoleCsv() {
+    if (!filteredRecords.length) return;
+    var lines = [['DocNo', 'Tgl_Visit', 'GRFPM', 'RFPM', 'Outlet', 'User_Create', 'Vendor', 'Mapping', 'Execution', 'Confirmation', 'Status_Final'].join(',')];
+    filteredRecords.forEach(function(r) {
+      lines.push([
+        r.docNo,
+        r.tglVisit,
+        '"' + String(r.grsmArea || '').replace(/"/g, '""') + '"',
+        '"' + String(r.rsmArea || '').replace(/"/g, '""') + '"',
+        '"' + r.outlet.replace(/"/g, '""') + '"',
+        r.userCreate,
+        '"' + r.vendorName.replace(/"/g, '""') + '"',
+        r.stMapping,
+        r.stExecution,
+        r.stConfirmation,
+        r.statusFinal
+      ].join(','));
+    });
+    var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'EDI_' + (activeUser ? activeUser.role : 'Export') + '.csv';
+    a.click();
+  }
+
+  function escapeHtml(s) { return String(s || '').replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>'); }
+  function escapeAttr(s) { return String(s || '').replace(/'/g, "\\'"); }
+</script>

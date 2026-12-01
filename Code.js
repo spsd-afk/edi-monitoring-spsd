@@ -1,0 +1,129 @@
+function getProp_(key, fallback) {
+  var val = PropertiesService.getScriptProperties().getProperty(key);
+  return (val !== null && String(val).trim() !== '') ? String(val).trim() : (fallback || '');
+}
+
+function getNumericProp_(key) {
+  var val = getProp_(key, '');
+  return val !== '' ? Number(val) : -1;
+}
+
+function doGet() {
+  var title = getProp_('APP_TITLE', 'EDI Monitoring Portal');
+  return HtmlService.createTemplateFromFile('Index')
+    .evaluate()
+    .setTitle(title)
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, maximum-scale=5.0');
+}
+
+function include(filename) {
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}
+
+function warmup() {
+  return true;
+}
+
+function otorisasiDriveSekarang() {
+  var ssId = getProp_('DATA_SPREADSHEET_ID', '');
+  if (!ssId) throw new Error('Properti Skrip DATA_SPREADSHEET_ID belum diatur.');
+  var file = DriveApp.getFileById(ssId);
+  var upd = formatWibDateTime_(file.getLastUpdated());
+  Logger.log('Otorisasi Drive berhasil. Update terakhir database: ' + upd);
+  return upd;
+}
+
+function getSheetByGidOrName_(ss, targetGid, targetName) {
+  var sheets = ss.getSheets();
+  if (targetGid !== -1 && !isNaN(targetGid)) {
+    for (var i = 0; i < sheets.length; i++) {
+      if (sheets[i].getSheetId() === targetGid) {
+        return sheets[i];
+      }
+    }
+  }
+  if (targetName) {
+    var lower = targetName.toLowerCase();
+    for (var j = 0; j < sheets.length; j++) {
+      if (sheets[j].getName().trim().toLowerCase() === lower) {
+        return sheets[j];
+      }
+    }
+  }
+  return null;
+}
+
+function loginAndGetDashboard(userId, forceRefresh) {
+  try {
+    var cleanId = String(userId || '').trim();
+    if (!cleanId) {
+      return { success: false, message: 'User ID tidak boleh kosong.' };
+    }
+
+    var cacheVer = getProp_('CACHE_VERSION', 'v15_final');
+    var cacheTtl = Math.max(60, Number(getProp_('CACHE_TTL_SECONDS', '60')) || 60);
+    var userCacheKey = 'edi_u_' + cacheVer + '_' + cleanId.toLowerCase();
+
+    if (!forceRefresh) {
+      var cachedRaw = getChunkedCache_(userCacheKey);
+      if (cachedRaw) {
+        try {
+          return JSON.parse(cachedRaw);
+        } catch (e) {}
+      }
+    }
+
+    // 1. Deteksi otomatis role user (User_N -> User_G -> User_R -> User_C -> User_V)
+    var authResult = authenticateUnifiedUser_(cleanId);
+    if (!authResult.success) {
+      return authResult;
+    }
+
+    // 2. Muat dataset EDI_Final
+    var rawDataset = loadMergedEdiDataset_(!!forceRefresh);
+    if (!rawDataset.success) {
+      return rawDataset;
+    }
+
+    // 3. Jalankan filter sesuai Role
+    var user = authResult.user;
+    var roleRows = [];
+
+    switch (user.role) {
+      case 'VENDOR':
+        roleRows = processVendorData_(rawDataset.docs, user);
+        break;
+      case 'NFPM':
+        roleRows = processNfpmData_(rawDataset.docs, user);
+        break;
+      case 'GRFPM':
+        roleRows = processGrfpmData_(rawDataset.docs, user);
+        break;
+      case 'RFPM':
+        roleRows = processRfpmData_(rawDataset.docs, user);
+        break;
+      case 'CREATOR':
+        roleRows = processCreatorData_(rawDataset.docs, user);
+        break;
+      default:
+        return { success: false, message: 'Role "' + user.role + '" tidak dikenali.' };
+    }
+
+    var response = {
+      success: true,
+      user: user,
+      lastUpdated: rawDataset.lastUpdated,
+      dbUpdatedAt: rawDataset.dbUpdatedAt || rawDataset.lastUpdated,
+      rows: roleRows
+    };
+
+    putChunkedCache_(userCacheKey, JSON.stringify(response), cacheTtl);
+    return response;
+  } catch (err) {
+    return {
+      success: false,
+      message: 'Gagal memuat data: ' + (err && err.message ? err.message : err)
+    };
+  }
+}

@@ -1,0 +1,80 @@
+<div id="view-NFPM" class="role-view hidden space-y-4">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Perbandingan Volume 4 Tahap per GRFPM</h3>
+        <span class="text-[11px] text-slate-400 hidden sm:inline">· Klik batang atau nama GRFPM untuk filter</span>
+      </div>
+      <div class="flex items-center gap-4 text-[11px] font-semibold text-slate-600">
+        <span class="inline-flex items-center gap-1.5"><span style="width:10px;height:10px;border-radius:3px;background:#64748b;display:inline-block;"></span>SPSD</span>
+        <span class="inline-flex items-center gap-1.5"><span style="width:10px;height:10px;border-radius:3px;background:#4f46e5;display:inline-block;"></span>MAPP</span>
+        <span class="inline-flex items-center gap-1.5"><span style="width:10px;height:10px;border-radius:3px;background:#0ea5e9;display:inline-block;"></span>EXC</span>
+        <span class="inline-flex items-center gap-1.5"><span style="width:10px;height:10px;border-radius:3px;background:#10b981;display:inline-block;"></span>CONF</span>
+      </div>
+    </div>
+    <div id="nfpmChartContainer" class="px-3 py-2.5 bg-white overflow-x-auto custom-scroll"></div>
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+        <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Rekapitulasi Progres per GRFPM</h3>
+        <span id="nfpmCountBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">0 GRFPM</span>
+        <span class="text-[11px] text-slate-400 hidden sm:inline">· Klik baris GRFPM untuk rincian per bulan & tahun</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="nfpmActiveFilterLabel" class="hidden text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg"></span>
+        <button type="button" id="btnResetNfpmFilter" onclick="resetRoleEntityFilter('nfpm', 'nfpmActiveFilterLabel', 'btnResetNfpmFilter')" class="hidden px-2.5 py-1 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition cursor-pointer">
+          ✕ Tampilkan Semua GRFPM
+        </button>
+      </div>
+    </div>
+    <div class="overflow-x-auto custom-scroll">
+      <table class="modern-recap-table">
+        <thead>
+          <tr>
+            <th colspan="2" class="recap-group-blank"></th>
+            <th colspan="3" class="recap-group-map">Mapping</th>
+            <th colspan="3" class="recap-group-exc">Execution</th>
+            <th colspan="3" class="recap-group-conf">Confirmation</th>
+          </tr>
+          <tr>
+            <th class="recap-sub-head" style="text-align:left; padding-left:16px;">GRFPM (LIST_GRSM)</th>
+            <th class="recap-sub-head recap-center recap-sep-left">SPSD</th>
+            <th class="recap-sub-head recap-center recap-sep-left">MAPP</th>
+            <th class="recap-sub-head recap-center">%</th>
+            <th class="recap-sub-head recap-center">(-)</th>
+            <th class="recap-sub-head recap-center recap-sep-left">EXC</th>
+            <th class="recap-sub-head recap-center">%</th>
+            <th class="recap-sub-head recap-center">(-)</th>
+            <th class="recap-sub-head recap-center recap-sep-left">CONF</th>
+            <th class="recap-sub-head recap-center">%</th>
+            <th class="recap-sub-head recap-center">(-)</th>
+          </tr>
+        </thead>
+        <tbody id="nfpmTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script>
+  function onInitView_NFPM(user, records) {
+    initRoleRecapStore('nfpm', records, 'grsmArea', 'Tanpa GRFPM', 'nfpmActiveFilterLabel', 'btnResetNfpmFilter', renderNfpmRecap);
+  }
+  function renderNfpmRecap(records) {
+    renderModernSvgRecap({
+      prefix: 'nfpm',
+      records: records,
+      groupField: 'grsmArea',
+      fallbackLabel: 'Tanpa GRFPM',
+      unitPlural: 'GRFPM',
+      chartContainerId: 'nfpmChartContainer',
+      tableBodyId: 'nfpmTableBody',
+      countBadgeId: 'nfpmCountBadge',
+      badgeId: 'nfpmActiveFilterLabel',
+      btnResetId: 'btnResetNfpmFilter'
+    });
+  }
+</script>
