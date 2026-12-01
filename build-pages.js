@@ -11,7 +11,6 @@ function resolveIncludes(content, depth = 0) {
     if (fs.existsSync(filePath)) {
       return resolveIncludes(fs.readFileSync(filePath, 'utf8'), depth + 1);
     }
-    console.warn('File include tidak ditemukan:', fileWithExt);
     return '';
   });
 }
@@ -24,6 +23,11 @@ const bridgeScript = `
 <script>
 (function() {
   const GAS_API_URL = "${GAS_URL}";
+
+  document.addEventListener('submit', function(e) {
+    e.preventDefault();
+  }, true);
+
   function createRunner(onSuccess, onFailure, userObj) {
     return new Proxy({}, {
       get(_, prop) {
@@ -36,23 +40,31 @@ const bridgeScript = `
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({ action: String(prop), args: args })
           })
-          .then(res => res.json())
+          .then(async res => {
+            const text = await res.text();
+            try {
+              return JSON.parse(text);
+            } catch (e) {
+              throw new Error('Respons server bukan JSON: ' + text.slice(0, 120));
+            }
+          })
           .then(data => {
             if (data && data.status === 'error') {
               if (onFailure) onFailure(new Error(data.message), userObj);
-              else console.error('GAS Error:', data.message);
+              else alert('Error Server: ' + data.message);
             } else {
               if (onSuccess) onSuccess(data ? data.result : null, userObj);
             }
           })
           .catch(err => {
             if (onFailure) onFailure(err, userObj);
-            else console.error('Network Error:', err);
+            else alert('Gagal terhubung ke server: ' + err.message);
           });
         };
       }
     });
   }
+
   window.google = window.google || {};
   window.google.script = window.google.script || {};
   window.google.script.run = createRunner(null, null, undefined);
@@ -80,4 +92,4 @@ if (/<head[^>]*>/i.test(html)) {
 
 fs.mkdirSync(path.join(__dirname, 'docs'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'docs', 'index.html'), html, 'utf8');
-console.log('SUKSES: docs/index.html berhasil dibuat.');
+console.log('SUKSES: docs/index.html diperbarui.');

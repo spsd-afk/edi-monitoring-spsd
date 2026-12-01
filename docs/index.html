@@ -5,6 +5,11 @@
 <script>
 (function() {
   const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxHNkYEJpmOnwMZ-GOWt9hwxLPnbnqVa9KsieO60XOHGjxMBHBg3b6ooysI9L5QOxXI4g/exec";
+
+  document.addEventListener('submit', function(e) {
+    e.preventDefault();
+  }, true);
+
   function createRunner(onSuccess, onFailure, userObj) {
     return new Proxy({}, {
       get(_, prop) {
@@ -17,23 +22,31 @@
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({ action: String(prop), args: args })
           })
-          .then(res => res.json())
+          .then(async res => {
+            const text = await res.text();
+            try {
+              return JSON.parse(text);
+            } catch (e) {
+              throw new Error('Respons server bukan JSON: ' + text.slice(0, 120));
+            }
+          })
           .then(data => {
             if (data && data.status === 'error') {
               if (onFailure) onFailure(new Error(data.message), userObj);
-              else console.error('GAS Error:', data.message);
+              else alert('Error Server: ' + data.message);
             } else {
               if (onSuccess) onSuccess(data ? data.result : null, userObj);
             }
           })
           .catch(err => {
             if (onFailure) onFailure(err, userObj);
-            else console.error('Network Error:', err);
+            else alert('Gagal terhubung ke server: ' + err.message);
           });
         };
       }
     });
   }
+
   window.google = window.google || {};
   window.google.script = window.google.script || {};
   window.google.script.run = createRunner(null, null, undefined);
