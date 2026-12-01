@@ -906,7 +906,7 @@
 
     loadedDocItems = {};
     loadingDocItems = {};
-    allRecords = parsePackedRows(res.rows || []);
+    allRecords = parsePackedRows(res.rows || [], res.dict || null);
 
     if (typeof window['onInitView_' + role] === 'function') {
       window['onInitView_' + role](activeUser, allRecords);
@@ -918,7 +918,26 @@
     applyAllFilters();
   }
 
-  function parsePackedRows(rows) {
+  function decodeStageFlag(v) {
+    if (v === 1) return 'Selesai';
+    if (v === 0) return 'Pending';
+    if (v === -1) return '-';
+    return v || '-';
+  }
+
+  function parsePackedRows(rows, dict) {
+    if (dict && Array.isArray(dict)) {
+      return rows.map(function(r) {
+        return {
+          docNo: r[0], tglVisit: dict[r[1]], bulan: dict[r[2]], tahun: dict[r[3]], ketDokumen: dict[r[4]],
+          userCreate: dict[r[5]], ssArea: dict[r[6]], rsmArea: dict[r[7]], grsmArea: dict[r[8]], outlet: dict[r[9]],
+          vendorName: dict[r[10]], kontrakStart: dict[r[11]], kontrakFinish: dict[r[12]], itemCount: r[13],
+          stMapping: decodeStageFlag(r[14]), stExecution: decodeStageFlag(r[15]),
+          stConfirmation: decodeStageFlag(r[16]), statusFinal: decodeStageFlag(r[17]),
+          items: []
+        };
+      });
+    }
     return rows.map(function(r) {
       return {
         docNo: r[0], tglVisit: r[1], bulan: r[2], tahun: r[3], ketDokumen: r[4],

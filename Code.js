@@ -110,12 +110,14 @@ function loginAndGetDashboard(userId, forceRefresh) {
         return { success: false, message: 'Role "' + user.role + '" tidak dikenali.' };
     }
 
+    var packedPayload = packRowsWithDict_(roleRows);
     var response = {
       success: true,
       user: user,
       lastUpdated: rawDataset.lastUpdated,
       dbUpdatedAt: rawDataset.dbUpdatedAt || rawDataset.lastUpdated,
-      rows: roleRows
+      dict: packedPayload.dict,
+      rows: packedPayload.rows
     };
 
     putChunkedCache_(userCacheKey, JSON.stringify(response), cacheTtl);

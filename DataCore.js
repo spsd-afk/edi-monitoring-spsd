@@ -384,3 +384,38 @@ function parseNumberCell_(v) {
   var n = Number(String(v || '').trim().replace(/\./g, '').replace(/,/g, '.'));
   return isNaN(n) ? 0 : n;
 }
+
+function encodeStageFlag_(v) {
+  if (v === 'Selesai') return 1;
+  if (v === 'Pending') return 0;
+  return -1;
+}
+
+function packRowsWithDict_(rows) {
+  var dict = [];
+  var map = Object.create(null);
+  function intern(val) {
+    var s = (val === null || val === undefined) ? '' : String(val);
+    var idx = map[s];
+    if (idx === undefined) {
+      idx = dict.length;
+      dict.push(s);
+      map[s] = idx;
+    }
+    return idx;
+  }
+  var compact = new Array(rows.length);
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    compact[i] = [
+      r[0],
+      intern(r[1]), intern(r[2]), intern(r[3]), intern(r[4]),
+      intern(r[5]), intern(r[6]), intern(r[7]), intern(r[8]),
+      intern(r[9]), intern(r[10]), intern(r[11]), intern(r[12]),
+      r[13],
+      encodeStageFlag_(r[14]), encodeStageFlag_(r[15]),
+      encodeStageFlag_(r[16]), encodeStageFlag_(r[17])
+    ];
+  }
+  return { dict: dict, rows: compact };
+}
