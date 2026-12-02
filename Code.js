@@ -61,7 +61,7 @@ function loginAndGetDashboard(userId, forceRefresh) {
       return { success: false, message: 'User ID tidak boleh kosong.' };
     }
 
-    var cacheVer = getProp_('CACHE_VERSION', 'v15_final');
+    var cacheVer = getProp_('CACHE_VERSION', 'v16_apno');
     var cacheTtl = Math.max(900, Number(getProp_('CACHE_TTL_SECONDS', '1800')) || 1800);
     var userCacheKey = 'edi_u_' + cacheVer + '_' + cleanId.toLowerCase();
 

@@ -344,14 +344,62 @@
     });
   }
 
+
+  function toggleColFilterMenu(ev, colKey) {
+    if (ev) ev.stopPropagation();
+    var targetId = 'menuFilter_' + colKey;
+    ['Mapping', 'Execution', 'Confirmation', 'StatusFinal'].forEach(function(k) {
+      var m = document.getElementById('menuFilter_' + k);
+      if (m && m.id !== targetId) m.classList.add('hidden');
+    });
+    var menu = document.getElementById(targetId);
+    if (menu) menu.classList.toggle('hidden');
+  }
+
+  function updateColFilterBadge(colKey) {
+    var chkP = document.getElementById('chk_' + colKey + '_Pending');
+    var chkS = document.getElementById('chk_' + colKey + '_Selesai');
+    var badge = document.getElementById('badgeFilter_' + colKey);
+    if (!badge || !chkP || !chkS) return;
+    if (chkP.checked && chkS.checked) {
+      badge.classList.add('hidden');
+      badge.textContent = '';
+    } else if (chkP.checked) {
+      badge.classList.remove('hidden');
+      badge.textContent = 'Pending';
+    } else if (chkS.checked) {
+      badge.classList.remove('hidden');
+      badge.textContent = 'Selesai';
+    } else {
+      badge.classList.remove('hidden');
+      badge.textContent = '0';
+    }
+  }
+
+  function onColFilterCheckChange(colKey) {
+    updateColFilterBadge(colKey);
+    applyAllFilters();
+  }
+
+  document.addEventListener('click', function() {
+    ['Mapping', 'Execution', 'Confirmation', 'StatusFinal'].forEach(function(k) {
+      var m = document.getElementById('menuFilter_' + k);
+      if (m) m.classList.add('hidden');
+    });
+  });
+
   function applyAllFilters() {
     var q = (document.getElementById('globalSearch').value || '').trim().toLowerCase();
     var dStart = document.getElementById('filterDateStart').value;
     var dEnd = document.getElementById('filterDateEnd').value;
-    var fMap = document.getElementById('filterColMapping') ? document.getElementById('filterColMapping').value : '';
-    var fExc = document.getElementById('filterColExecution') ? document.getElementById('filterColExecution').value : '';
-    var fConf = document.getElementById('filterColConfirmation') ? document.getElementById('filterColConfirmation').value : '';
-    var fFin = document.getElementById('filterColStatusFinal') ? document.getElementById('filterColStatusFinal').value : '';
+    var isStatusAllowed = function(colKey, isDone) {
+      var chkP = document.getElementById('chk_' + colKey + '_Pending');
+      var chkS = document.getElementById('chk_' + colKey + '_Selesai');
+      var allowP = chkP ? chkP.checked : true;
+      var allowS = chkS ? chkS.checked : true;
+      if (!allowP && !allowS) return false;
+      return isDone ? allowS : allowP;
+    };
 
     filteredRecords = allRecords.filter(function(r) {
       if (dStart && r.tglVisit && r.tglVisit !== '-' && r.tglVisit < dStart) return false;
@@ -362,14 +410,10 @@
       var cDone = eDone && r.stConfirmation === 'Selesai';
       var finDone = r.statusFinal === 'Selesai' || cDone;
 
-      if (fMap === 'Selesai' && !mDone) return false;
-      if (fMap === 'Pending' && mDone) return false;
-      if (fExc === 'Selesai' && !eDone) return false;
-      if (fExc === 'Pending' && eDone) return false;
-      if (fConf === 'Selesai' && !cDone) return false;
-      if (fConf === 'Pending' && cDone) return false;
-      if (fFin === 'Selesai' && !finDone) return false;
-      if (fFin === 'Pending' && finDone) return false;
+      if (!isStatusAllowed('Mapping', mDone)) return false;
+      if (!isStatusAllowed('Execution', eDone)) return false;
+      if (!isStatusAllowed('Confirmation', cDone)) return false;
+      if (!isStatusAllowed('StatusFinal', finDone)) return false;
 
       if (q) {
         var hay = [r.docNo, r.apno, r.outlet, r.userCreate, r.vendorName, r.rsmArea, r.grsmArea].join(' ').toLowerCase();

@@ -11,7 +11,7 @@ function formatWibDateTime_(dateObj) {
 }
 
 function getDatabaseLastUpdatedStr_(dataSsId) {
-  var cacheVer = getProp_('CACHE_VERSION', 'v15_final');
+  var cacheVer = getProp_('CACHE_VERSION', 'v16_apno');
   var cacheKey = 'edi_db_last_upd_' + cacheVer;
   var cache = CacheService.getScriptCache();
   var cached = cache.get(cacheKey);
@@ -103,7 +103,7 @@ function getChunkedCache_(cacheKey) {
 }
 
 function loadMergedEdiDataset_(forceRefresh) {
-  var cacheVer = getProp_('CACHE_VERSION', 'v15_final');
+  var cacheVer = getProp_('CACHE_VERSION', 'v16_apno');
   var ttlSec = Math.max(900, Number(getProp_('CACHE_TTL_SECONDS', '1800')) || 1800);
   var cacheKey = 'edi_fast_final_' + cacheVer;
 
@@ -269,7 +269,7 @@ function loadMergedEdiDataset_(forceRefresh) {
 }
 
 function getDetailIndexMap_() {
-  var cacheVer = getProp_('CACHE_VERSION', 'v15_final');
+  var cacheVer = getProp_('CACHE_VERSION', 'v16_apno');
   var ttlSec = Math.max(900, Number(getProp_('CACHE_TTL_SECONDS', '1800')) || 1800);
   var cacheKey = 'edi_detail_idx_' + cacheVer;
 
