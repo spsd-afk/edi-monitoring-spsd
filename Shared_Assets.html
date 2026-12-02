@@ -322,6 +322,12 @@
           vendorName: dict[r[10]], kontrakStart: dict[r[11]], kontrakFinish: dict[r[12]], itemCount: r[13],
           stMapping: decodeStageFlag(r[14]), stExecution: decodeStageFlag(r[15]),
           stConfirmation: decodeStageFlag(r[16]), statusFinal: decodeStageFlag(r[17]),
+          apno: r[18] !== undefined ? dict[r[18]] : '',
+          ketAp: r[19] !== undefined ? dict[r[19]] : '',
+          apStart: r[20] !== undefined ? dict[r[20]] : '-',
+          apFinish: r[21] !== undefined ? dict[r[21]] : '-',
+          valueAp: r[22] || 0,
+          brand: r[23] !== undefined ? dict[r[23]] : '',
           items: []
         };
       });
@@ -332,6 +338,7 @@
         userCreate: r[5], ssArea: r[6], rsmArea: r[7], grsmArea: r[8], outlet: r[9],
         vendorName: r[10], kontrakStart: r[11], kontrakFinish: r[12], itemCount: r[13],
         stMapping: r[14], stExecution: r[15], stConfirmation: r[16], statusFinal: r[17],
+        apno: r[19] || '', ketAp: r[20] || '', apStart: r[21] || '-', apFinish: r[22] || '-', valueAp: r[23] || 0, brand: r[24] || '',
         items: r[18] || []
       };
     });
@@ -341,13 +348,31 @@
     var q = (document.getElementById('globalSearch').value || '').trim().toLowerCase();
     var dStart = document.getElementById('filterDateStart').value;
     var dEnd = document.getElementById('filterDateEnd').value;
+    var fMap = document.getElementById('filterColMapping') ? document.getElementById('filterColMapping').value : '';
+    var fExc = document.getElementById('filterColExecution') ? document.getElementById('filterColExecution').value : '';
+    var fConf = document.getElementById('filterColConfirmation') ? document.getElementById('filterColConfirmation').value : '';
+    var fFin = document.getElementById('filterColStatusFinal') ? document.getElementById('filterColStatusFinal').value : '';
 
     filteredRecords = allRecords.filter(function(r) {
       if (dStart && r.tglVisit && r.tglVisit !== '-' && r.tglVisit < dStart) return false;
       if (dEnd && r.tglVisit && r.tglVisit !== '-' && r.tglVisit > dEnd) return false;
 
+      var mDone = r.stMapping === 'Selesai';
+      var eDone = mDone && r.stExecution === 'Selesai';
+      var cDone = eDone && r.stConfirmation === 'Selesai';
+      var finDone = r.statusFinal === 'Selesai' || cDone;
+
+      if (fMap === 'Selesai' && !mDone) return false;
+      if (fMap === 'Pending' && mDone) return false;
+      if (fExc === 'Selesai' && !eDone) return false;
+      if (fExc === 'Pending' && eDone) return false;
+      if (fConf === 'Selesai' && !cDone) return false;
+      if (fConf === 'Pending' && cDone) return false;
+      if (fFin === 'Selesai' && !finDone) return false;
+      if (fFin === 'Pending' && finDone) return false;
+
       if (q) {
-        var hay = [r.docNo, r.outlet, r.userCreate, r.vendorName, r.rsmArea, r.grsmArea].join(' ').toLowerCase();
+        var hay = [r.docNo, r.apno, r.outlet, r.userCreate, r.vendorName, r.rsmArea, r.grsmArea].join(' ').toLowerCase();
         var cachedItems = loadedDocItems[r.docNo] || r.items || [];
         var itemMatch = cachedItems.some(function(it) {
           return (String(it[0]) + ' ' + String(it[1])).toLowerCase().indexOf(q) !== -1;
@@ -524,7 +549,7 @@
       if (dStart && r.tglVisit && r.tglVisit !== '-' && r.tglVisit < dStart) return false;
       if (dEnd && r.tglVisit && r.tglVisit !== '-' && r.tglVisit > dEnd) return false;
       if (q) {
-        var hay = [r.docNo, r.outlet, r.userCreate, r.vendorName, r.rsmArea, r.grsmArea].join(' ').toLowerCase();
+        var hay = [r.docNo, r.apno, r.outlet, r.userCreate, r.vendorName, r.rsmArea, r.grsmArea].join(' ').toLowerCase();
         var cachedItems = loadedDocItems[r.docNo] ? loadedDocItems[r.docNo] : (r.items || []);
         var itemMatch = cachedItems.some(function(it) {
           return (String(it[0]) + ' ' + String(it[1])).toLowerCase().indexOf(q) !== -1;
@@ -687,6 +712,14 @@
 
     var list = Object.keys(map).map(function(k) { return map[k]; });
     list.sort(function(a, b) {
+      if (prefix === 'nfpm') {
+        var mA = a.entity.match(/GRFPM\s*(\d+)|\bG(\d+)\b/i);
+        var mB = b.entity.match(/GRFPM\s*(\d+)|\bG(\d+)\b/i);
+        var nA = mA ? parseInt(mA[1] || mA[2], 10) : 999;
+        var nB = mB ? parseInt(mB[1] || mB[2], 10) : 999;
+        if (nA !== nB) return nA - nB;
+        return a.entity.localeCompare(b.entity);
+      }
       if (b.total !== a.total) return b.total - a.total;
       return a.entity.localeCompare(b.entity);
     });
@@ -976,6 +1009,11 @@
               (countDisplay > 0
                 ? '<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">' + countDisplay + ' Item</span>'
                 : '') +
+            '</div>' +
+            '<div class="text-[11px] font-medium mt-0.5">' +
+              (r.apno && r.apno !== '-'
+                ? '<span class="text-slate-500">APNO: <strong class="font-semibold text-slate-700">' + escapeHtml(r.apno) + '</strong></span>'
+                : '<span class="text-slate-400">APNO: -</span>') +
             '</div>' +
           '</td>' +
           '<td class="py-3.5 px-4">' +

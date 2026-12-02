@@ -139,6 +139,12 @@ function loadMergedEdiDataset_(forceRefresh) {
 
   var fh = fVals[0].map(normalizeHeader_);
   var fDoc = findColIndex_(fh, ['docno', 'doc_no', 'no_dokumen']);
+  var fApno = findColIndex_(fh, ['apno', 'ap_no', 'no_ap']);
+  var fKetAp = findColIndex_(fh, ['keterangan_ap', 'ket_ap']);
+  var fApStart = findColIndex_(fh, ['ap_start']);
+  var fApFinish = findColIndex_(fh, ['ap_finish']);
+  var fValueAp = findColIndex_(fh, ['value_ap']);
+  var fBrand = findColIndex_(fh, ['brand']);
   var fStatus = findColIndex_(fh, ['status', 'ket_dokumen', 'status_dokumen']);
   var fTgl = findColIndex_(fh, ['tgl_visit', 'tanggal_visit', 'visit_date']);
   var fBln = findColIndex_(fh, ['bulan', 'month']);
@@ -213,6 +219,12 @@ function loadMergedEdiDataset_(forceRefresh) {
     var kStart = fStart !== -1 ? formatDateCell_(rowF[fStart], tz) : '-';
     var kFinish = fFinish !== -1 ? formatDateCell_(rowF[fFinish], tz) : '-';
     var itemCnt = fItemCnt !== -1 ? parseNumberCell_(rowF[fItemCnt]) : 0;
+    var apno = fApno !== -1 ? String(rowF[fApno] || '').trim() : '';
+    var ketAp = fKetAp !== -1 ? String(rowF[fKetAp] || '').trim() : '';
+    var apStart = fApStart !== -1 ? formatDateCell_(rowF[fApStart], tz) : '-';
+    var apFinish = fApFinish !== -1 ? formatDateCell_(rowF[fApFinish], tz) : '-';
+    var valueAp = fValueAp !== -1 ? parseNumberCell_(rowF[fValueAp]) : 0;
+    var brand = fBrand !== -1 ? String(rowF[fBrand] || '').trim() : '';
 
     allDocs.push({
       docNo: dNo,
@@ -234,7 +246,7 @@ function loadMergedEdiDataset_(forceRefresh) {
         dNo, tglVisit, bulan, tahun, stDoc,
         userCreate, ssArea, rsmArea, grsmArea, outlet,
         vendorName, kStart, kFinish, itemCnt,
-        stMapVal, stExcVal, stConfVal, stFinVal, []
+        stMapVal, stExcVal, stConfVal, stFinVal, [], apno, ketAp, apStart, apFinish, valueAp, brand
       ]
     });
   }
@@ -414,7 +426,8 @@ function packRowsWithDict_(rows) {
       intern(r[9]), intern(r[10]), intern(r[11]), intern(r[12]),
       r[13],
       encodeStageFlag_(r[14]), encodeStageFlag_(r[15]),
-      encodeStageFlag_(r[16]), encodeStageFlag_(r[17])
+      encodeStageFlag_(r[16]), encodeStageFlag_(r[17]),
+      intern(r[19] || ''), intern(r[20] || ''), intern(r[21] || ''), intern(r[22] || ''), r[23] || 0, intern(r[24] || '')
     ];
   }
   return { dict: dict, rows: compact };

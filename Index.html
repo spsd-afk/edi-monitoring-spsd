@@ -139,10 +139,22 @@
             <tr class="bg-slate-50/90 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
               <th class="py-3 px-4">No. Dokumen</th>
               <th class="py-3 px-4">Outlet & Creator</th>
-              <th class="py-3 px-4 text-center">Mapping</th>
-              <th class="py-3 px-4 text-center">Execution</th>
-              <th class="py-3 px-4 text-center">Confirmation</th>
-              <th class="py-3 px-4">Status Final</th>
+              <th class="py-2.5 px-4 text-center">
+                <div>Mapping</div>
+                <select id="filterColMapping" onchange="applyAllFilters()" title="Filter status" class="mt-1 block mx-auto bg-white border border-slate-300 text-slate-700 text-[10px] font-semibold rounded-md px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"><option value="">Semua</option><option value="Pending">Pending</option><option value="Selesai">Selesai</option></select>
+              </th>
+              <th class="py-2.5 px-4 text-center">
+                <div>Execution</div>
+                <select id="filterColExecution" onchange="applyAllFilters()" title="Filter status" class="mt-1 block mx-auto bg-white border border-slate-300 text-slate-700 text-[10px] font-semibold rounded-md px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"><option value="">Semua</option><option value="Pending">Pending</option><option value="Selesai">Selesai</option></select>
+              </th>
+              <th class="py-2.5 px-4 text-center">
+                <div>Confirmation</div>
+                <select id="filterColConfirmation" onchange="applyAllFilters()" title="Filter status" class="mt-1 block mx-auto bg-white border border-slate-300 text-slate-700 text-[10px] font-semibold rounded-md px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"><option value="">Semua</option><option value="Pending">Pending</option><option value="Selesai">Selesai</option></select>
+              </th>
+              <th class="py-2.5 px-4">
+                <div>Status Final</div>
+                <select id="filterColStatusFinal" onchange="applyAllFilters()" title="Filter status" class="mt-1 block  bg-white border border-slate-300 text-slate-700 text-[10px] font-semibold rounded-md px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"><option value="">Semua</option><option value="Pending">Pending</option><option value="Selesai">Selesai</option></select>
+              </th>
             </tr>
           </thead>
           <tbody id="docTableBody" class="text-xs divide-y divide-slate-200"></tbody>
