@@ -1,4 +1,29 @@
 <style>
+  .recap-table-scroll {
+    max-height: 495px;
+    overflow-y: auto;
+    overflow-x: auto;
+    position: relative;
+  }
+  .recap-table-scroll table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .recap-table-scroll thead {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background-color: #ffffff;
+  }
+  .recap-table-scroll tbody tr:last-child td {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    background-color: #f8fafc;
+    border-top: 1.5px solid #cbd5e1;
+  }
+</style>
+<style>
   .modern-recap-table {
     width: 100%;
     border-collapse: collapse;
