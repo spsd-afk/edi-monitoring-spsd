@@ -1216,7 +1216,7 @@
         }
         if (needsReRender) renderTable();
       })
-      .getDocItemsBatch(missing);
+      .getDocItemsBatch(missing, activeUser ? activeUser.userId : "");
   }
 
   function toggleDocRow(docNo) {

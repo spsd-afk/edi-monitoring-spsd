@@ -334,12 +334,41 @@ function getDetailIndexMap_() {
   return indexMap;
 }
 
-function getDocItemsBatch(docNos) {
+function getDocItemsBatch(docNos, userId) {
   if (!docNos || !docNos.length) return {};
+  var cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) return {};
+
+  var auth = authenticateUnifiedUser_(cleanUserId, false);
+  if (!auth || !auth.success || !auth.user) return {};
+
+  var allowedSet = null;
+  if (auth.user.role !== 'NFPM') {
+    var ds = loadMergedEdiDataset_(false);
+    if (!ds || !ds.success) return {};
+    var scopedRows = [];
+    switch (auth.user.role) {
+      case 'VENDOR':  scopedRows = processVendorData_(ds.docs, auth.user); break;
+      case 'GRFPM':   scopedRows = processGrfpmData_(ds.docs, auth.user); break;
+      case 'RFPM':    scopedRows = processRfpmData_(ds.docs, auth.user); break;
+      case 'CREATOR': scopedRows = processCreatorData_(ds.docs, auth.user); break;
+      default: return {};
+    }
+    allowedSet = {};
+    for (var s = 0; s < scopedRows.length; s++) {
+      if (scopedRows[s] && scopedRows[s].docNo) {
+        allowedSet[String(scopedRows[s].docNo).trim()] = true;
+      }
+    }
+  }
+
   var indexMap = getDetailIndexMap_();
   var result = {};
-  for (var t = 0; t < docNos.length; t++) {
-    var key = String(docNos[t]).trim();
+  var limit = Math.min(docNos.length, 100);
+  for (var t = 0; t < limit; t++) {
+    var key = String(docNos[t] || '').trim();
+    if (!key) continue;
+    if (allowedSet && !allowedSet[key]) continue;
     result[key] = indexMap[key] || [];
   }
   return result;
