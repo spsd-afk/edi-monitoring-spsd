@@ -1284,22 +1284,28 @@
     document.getElementById('loginScreen').classList.remove('hidden');
   }
 
+  function sanitizeCsvCell(val) {
+    var s = String(val === null || val === undefined ? '' : val);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+
   function exportRoleCsv() {
     if (!filteredRecords.length) return;
     var lines = [['DocNo', 'Tgl_Visit', 'GRFPM', 'RFPM', 'Outlet', 'User_Create', 'Vendor', 'Mapping', 'Execution', 'Confirmation', 'Status_Final'].join(',')];
     filteredRecords.forEach(function(r) {
       lines.push([
-        r.docNo,
-        r.tglVisit,
-        '"' + String(r.grsmArea || '').replace(/"/g, '""') + '"',
-        '"' + String(r.rsmArea || '').replace(/"/g, '""') + '"',
-        '"' + r.outlet.replace(/"/g, '""') + '"',
-        r.userCreate,
-        '"' + r.vendorName.replace(/"/g, '""') + '"',
-        r.stMapping,
-        r.stExecution,
-        r.stConfirmation,
-        r.statusFinal
+        sanitizeCsvCell(r.docNo),
+        sanitizeCsvCell(r.tglVisit),
+        sanitizeCsvCell(r.grsmArea),
+        sanitizeCsvCell(r.rsmArea),
+        sanitizeCsvCell(r.outlet),
+        sanitizeCsvCell(r.userCreate),
+        sanitizeCsvCell(r.vendorName),
+        sanitizeCsvCell(r.stMapping),
+        sanitizeCsvCell(r.stExecution),
+        sanitizeCsvCell(r.stConfirmation),
+        sanitizeCsvCell(r.statusFinal)
       ].join(','));
     });
     var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
