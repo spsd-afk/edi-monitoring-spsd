@@ -17,12 +17,8 @@ function processVendorData_(docs, user) {
       var docVnameNorm = normalizeCompanyName_(doc.vendorName);
       for (var v = 0; v < filterList.length; v++) {
         var fRaw = String(filterList[v] || '').trim().toLowerCase();
-        if (fRaw === 'all' || fRaw === 'semua') {
-          allowed = true;
-          break;
-        }
         var fNorm = normalizeCompanyName_(filterList[v]);
-        if (fNorm && docVnameNorm && (docVnameNorm === fNorm || docVnameNorm.indexOf(fNorm) !== -1 || fNorm.indexOf(docVnameNorm) !== -1)) {
+        if (fNorm && docVnameNorm && docVnameNorm === fNorm) {
           allowed = true;
           break;
         }

@@ -36,9 +36,16 @@ function normalizeRoleCode_(raw) {
 }
 
 function authenticateUnifiedUser_(cleanId, forceRefresh) {
-  var cacheVer = getProp_('CACHE_VERSION', 'v15_final');
-  var authKey = 'edi_auth_' + cacheVer + '_' + String(cleanId || '').trim().toLowerCase();
   var cache = CacheService.getScriptCache();
+  var rawLow = String(cleanId || '').trim().toLowerCase();
+  var normKey = rawLow.replace(/^0+/, '') || rawLow;
+  var failKey = 'edi_login_fail_' + normKey;
+  var failCount = parseInt(cache.get(failKey) || '0', 10);
+  if (failCount >= 6) {
+    return { success: false, message: 'Terlalu banyak percobaan gagal. Silakan coba lagi dalam 5 menit.' };
+  }
+  var cacheVer = getProp_('CACHE_VERSION', 'v15_final');
+  var authKey = 'edi_auth_' + cacheVer + '_' + normKey;
   if (!forceRefresh) {
     var cachedAuth = cache.get(authKey);
     if (cachedAuth) {
@@ -47,7 +54,9 @@ function authenticateUnifiedUser_(cleanId, forceRefresh) {
   }
   var res = authenticateUnifiedUserUncached_(cleanId);
   if (res && res.success) {
-    try { cache.put(authKey, JSON.stringify(res), 1800); } catch (e) {}
+    try { cache.remove(failKey); cache.put(authKey, JSON.stringify(res), 1800); } catch (e) {}
+  } else {
+    try { cache.put(failKey, String(failCount + 1), 300); } catch (e) {}
   }
   return res;
 }
@@ -88,7 +97,8 @@ function authenticateUnifiedUserUncached_(cleanId) {
     var sh = allSheets[s];
     if (addedGids[sh.getSheetId()]) continue;
     var shNameLow = sh.getName().trim().toLowerCase();
-    if (shNameLow === 'edi_final' || shNameLow === 'edi_detail') continue;
+    var validUserSheets = ['user_n', 'nfpm', 'nsm', 'user_g', 'grfpm', 'grsm', 'user_r', 'rfpm', 'rsm', 'user_c', 'creator', 'ss', 'user_v', 'vendor'];
+    if (validUserSheets.indexOf(shNameLow) === -1) continue;
     orderedSheets.push(sh);
   }
 
