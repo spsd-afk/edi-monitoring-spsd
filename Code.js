@@ -61,7 +61,7 @@ function loginAndGetDashboard(userId, forceRefresh) {
       return { success: false, message: 'User ID tidak boleh kosong.' };
     }
 
-    var cacheVer = getProp_('CACHE_VERSION', 'v16_apno');
+    var cacheVer = getProp_('CACHE_VERSION', 'v17_apno');
     var cacheTtl = Math.max(900, Number(getProp_('CACHE_TTL_SECONDS', '1800')) || 1800);
     var userCacheKey = 'edi_u_' + cacheVer + '_' + cleanId.toLowerCase();
 
@@ -134,11 +134,11 @@ function doPost(e) {
     var payload = JSON.parse(e.postData.contents);
     var fnName = payload.action;
     var args = payload.args || [];
-    var blocked = ['doGet', 'doPost', 'include', 'onOpen', 'onEdit'];
+    var allowedActions = ['warmup', 'loginAndGetDashboard', 'getDocItemsBatch'];
     var fn = (typeof globalThis !== 'undefined' && typeof globalThis[fnName] === 'function')
       ? globalThis[fnName]
       : this[fnName];
-    if (blocked.indexOf(fnName) !== -1 || typeof fn !== 'function') {
+    if (allowedActions.indexOf(fnName) === -1 || typeof fn !== 'function') {
       throw new Error('Fungsi tidak diizinkan atau tidak ditemukan: ' + fnName);
     }
     var result = fn.apply(null, args);
