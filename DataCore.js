@@ -356,8 +356,10 @@ function getDocItemsBatch(docNos, userId) {
     }
     allowedSet = {};
     for (var s = 0; s < scopedRows.length; s++) {
-      if (scopedRows[s] && scopedRows[s].docNo) {
-        allowedSet[String(scopedRows[s].docNo).trim()] = true;
+      var rItem = scopedRows[s];
+      var dNo = Array.isArray(rItem) ? rItem[0] : (rItem && rItem.docNo);
+      if (dNo) {
+        allowedSet[String(dNo).trim()] = true;
       }
     }
   }
