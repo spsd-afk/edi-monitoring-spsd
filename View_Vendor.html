@@ -1,3 +1,28 @@
+<style>
+  .vendor-recap-scroll {
+    max-height: 294px;
+    overflow-y: auto;
+    overflow-x: auto;
+    position: relative;
+  }
+  .vendor-recap-scroll table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .vendor-recap-scroll thead {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background-color: #ffffff;
+  }
+  .vendor-recap-scroll tbody tr:last-child td {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    background-color: #f8fafc;
+    border-top: 1.5px solid #cbd5e1;
+  }
+</style>
 <div id="view-VENDOR" class="role-view hidden space-y-4">
   <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
@@ -31,7 +56,7 @@
         </button>
       </div>
     </div>
-    <div class="overflow-x-auto custom-scroll">
+    <div class="vendor-recap-scroll custom-scroll">
       <table class="modern-recap-table">
         <thead>
           <tr>
