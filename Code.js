@@ -79,19 +79,13 @@ function appendLoginLog_(rawUserId, authRes, clientMeta) {
 
     if (!sheet) {
       sheet = ss.insertSheet('Log_Login');
-      sheet.getRange(1, 1, 1, headers.length)
-        .setValues([headers])
-        .setFontWeight('bold')
-        .setBackground('#0f172a')
-        .setFontColor('#ffffff');
-      sheet.setFrozenRows(1);
-    } else {
-      sheet.getRange(1, 1, 1, headers.length)
-        .setValues([headers])
-        .setFontWeight('bold')
-        .setBackground('#0f172a')
-        .setFontColor('#ffffff');
     }
+    sheet.getRange(1, 1, 1, headers.length)
+      .setValues([headers])
+      .setFontWeight('bold')
+      .setBackground('#0f172a')
+      .setFontColor('#ffffff');
+    sheet.setFrozenRows(1);
 
     var meta = (clientMeta && typeof clientMeta === 'object') ? clientMeta : {};
     var ok = !!(authRes && authRes.success && authRes.user);
