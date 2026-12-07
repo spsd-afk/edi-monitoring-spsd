@@ -1,8 +1,11 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<script id="spsd-mpromax-gps">
-(function spsdGpsClientBootstrap() {
+<script id="spsd-mpromax-gps" data-geo-ver="spsd-geo-v3">
+(function spsdGeoBootstrapV3() {
+  if (window.__spsdGeoV3Loaded) return;
+  window.__spsdGeoV3Loaded = true;
+
   function getDevice() {
     var ua = navigator.userAgent || '';
     var os = /Windows NT 10\.0/i.test(ua) ? 'Windows 10/11' :
@@ -171,17 +174,6 @@
     return geoInFlight;
   };
 
-  window.getSpsdClientMeta = async function(triggerName) {
-    await window.__spsdRequestGeo(true);
-    await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 1500); })]);
-    return Object.assign({}, window.__spsdGeo, {
-      device: getDevice(),
-      timezone: getTz(),
-      url: window.location.href.split('#')[0],
-      trigger: triggerName || 'LOGIN'
-    });
-  };
-
   function patchPayloadObject(bodyObj) {
     var g = window.__spsdGeo;
     var patch = {
@@ -209,11 +201,15 @@
   var origFetch = window.fetch;
   if (typeof origFetch === 'function') {
     window.fetch = async function(input, init) {
-      var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
-      if (urlStr.indexOf('script.google.com') !== -1 && init && typeof init.body === 'string') {
-        try {
-          var bodyObj = JSON.parse(init.body);
-          if (bodyObj && bodyObj.action === 'loginAndGetDashboard') {
+      try {
+        var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+        var rawBody = (init && typeof init.body === 'string') ? init.body : null;
+        if (!rawBody && input && typeof input === 'object' && typeof input.clone === 'function' && input.method === 'POST') {
+          try { rawBody = await input.clone().text(); } catch (eClone) {}
+        }
+        if (rawBody && (urlStr.indexOf('script.google.com') !== -1 || rawBody.indexOf('loginAndGetDashboard') !== -1)) {
+          var bodyObj = JSON.parse(rawBody);
+          if (bodyObj && (bodyObj.action === 'loginAndGetDashboard' || rawBody.indexOf('loginAndGetDashboard') !== -1)) {
             var ok = await window.__spsdRequestGeo(true);
             if (!ok || !window.__spsdGeo.gpsReady || !window.__spsdGeo.lat) {
               return new Response(JSON.stringify({
@@ -223,13 +219,39 @@
             }
             await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 1500); })]);
             patchPayloadObject(bodyObj);
-            init = Object.assign({}, init, { body: JSON.stringify(bodyObj) });
+            var nextBody = JSON.stringify(bodyObj);
+            if (typeof input === 'string') {
+              init = Object.assign({}, init || {}, { body: nextBody });
+            } else {
+              input = new Request(urlStr, {
+                method: input.method || 'POST',
+                headers: input.headers,
+                body: nextBody,
+                mode: input.mode,
+                credentials: input.credentials,
+                cache: input.cache,
+                redirect: input.redirect
+              });
+              init = undefined;
+            }
           }
-        } catch (e) {}
-      }
+        }
+      } catch (e) {}
       return origFetch.call(this, input, init);
     };
   }
+
+  var origXhrSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.send = function(body) {
+    try {
+      if (typeof body === 'string' && body.indexOf('loginAndGetDashboard') !== -1 && window.__spsdGeo && window.__spsdGeo.lat) {
+        var obj = JSON.parse(body);
+        patchPayloadObject(obj);
+        body = JSON.stringify(obj);
+      }
+    } catch (e) {}
+    return origXhrSend.call(this, body);
+  };
 
   function initGeoAtStart() {
     var oldBar = document.getElementById('spsd-mpromax-bar');
