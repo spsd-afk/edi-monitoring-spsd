@@ -1,4 +1,4 @@
-// SYNC_STAMP: 2026-12-07T08:23:03.457Z
+// SYNC_STAMP: 2026-12-07T08:37:55.707Z
 ﻿
 function getProp_(key, fallback) {
   var val = PropertiesService.getScriptProperties().getProperty(key);
@@ -63,30 +63,13 @@ function appendLoginLog_(rawUserId, authRes, clientMeta) {
     var ss = SpreadsheetApp.openById(ssId);
     var sheet = ss.getSheetByName('Log_Login');
     var headers = [
-      'Waktu (WIB)',
-      'Status',
-      'Aktivitas',
-      'User ID',
-      'Nama / Perusahaan',
-      'Role',
-      'Lokasi (Kota, Provinsi, Negara)',
-      'Alamat IP & ISP',
-      'Perangkat & Browser',
-      'Zona Waktu',
-      'URL Akses',
-      'Keterangan',
-      'Koordinat (Lat, Long)',
-      'Lokasi Maps'
+      'Waktu (WIB)', 'Status', 'Aktivitas', 'User ID', 'Nama / Perusahaan',
+      'Role', 'Lokasi (Kota, Provinsi, Negara)', 'Alamat IP & ISP',
+      'Perangkat & Browser', 'Zona Waktu', 'URL Akses', 'Keterangan',
+      'Koordinat (Lat, Long)', 'Lokasi Maps'
     ];
-
-    if (!sheet) {
-      sheet = ss.insertSheet('Log_Login');
-    }
-    sheet.getRange(1, 1, 1, headers.length)
-      .setValues([headers])
-      .setFontWeight('bold')
-      .setBackground('#0f172a')
-      .setFontColor('#ffffff');
+    if (!sheet) { sheet = ss.insertSheet('Log_Login'); }
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground('#0f172a').setFontColor('#ffffff');
     sheet.setFrozenRows(1);
 
     var meta = Object.assign({}, (clientMeta && typeof clientMeta === 'object') ? clientMeta : {});
@@ -123,13 +106,10 @@ function appendLoginLog_(rawUserId, authRes, clientMeta) {
     var userId = String((ok ? u.userId : rawUserId) || '-');
     var nama = ok ? String(u.displayName || u.name || '-') : '-';
     var role = ok ? String(u.role || '-') : '-';
-
     var lokasi = String(meta.location || '').trim();
     if (!lokasi || lokasi === 'Memuat lokasi...') lokasi = 'Tidak terdeteksi';
-
     var ipIsp = String(meta.ipIsp || '').trim();
     if (!ipIsp || ipIsp === '-') ipIsp = 'Tidak terdeteksi';
-
     var device = String(meta.device || '').trim() || 'Browser Web';
     var timezone = String(meta.timezone || '').trim() || 'Asia/Jakarta';
     var urlAkses = String(meta.url || '').trim() || 'https://spsd-afk.github.io/edi-monitoring-spsd/';
@@ -151,22 +131,7 @@ function appendLoginLog_(rawUserId, authRes, clientMeta) {
       }
     }
 
-    sheet.appendRow([
-      waktu,
-      status,
-      aktivitas,
-      userId,
-      nama,
-      role,
-      lokasi,
-      ipIsp,
-      device,
-      timezone,
-      urlAkses,
-      ket,
-      coordText,
-      mapsUrl
-    ]);
+    sheet.appendRow([waktu, status, aktivitas, userId, nama, role, lokasi, ipIsp, device, timezone, urlAkses, ket, coordText, mapsUrl]);
   } catch (err) {
     console.error('appendLoginLog_ error:', err);
   }
