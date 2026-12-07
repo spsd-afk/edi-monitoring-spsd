@@ -1,44 +1,89 @@
 <script id="spsd-mpromax-gps">
-(function() {
+(function spsdGpsClientBootstrap() {
   function getDevice() {
-    var ua = navigator.userAgent || "";
-    var os = /Windows NT 10.0/i.test(ua) ? "Windows 10/11" : /Windows/i.test(ua) ? "Windows" : /Android/i.test(ua) ? "Android" : /iPhone|iPad|iPod/i.test(ua) ? "iOS" : /Mac OS X/i.test(ua) ? "macOS" : /Linux/i.test(ua) ? "Linux" : "OS";
-    var br = /Edg//i.test(ua) ? "Edge" : /OPR/|Opera/i.test(ua) ? "Opera" : /Chrome//i.test(ua) ? "Chrome" : /Safari//i.test(ua) ? "Safari" : /Firefox//i.test(ua) ? "Firefox" : "Browser";
-    var res = (window.screen && window.screen.width) ? " (" + window.screen.width + "x" + window.screen.height + ")" : "";
-    return os + " - " + br + res;
+    var ua = navigator.userAgent || '';
+    var os = /Windows NT 10\.0/i.test(ua) ? 'Windows 10/11' :
+             /Windows/i.test(ua) ? 'Windows' :
+             /Android/i.test(ua) ? 'Android' :
+             /iPhone|iPad|iPod/i.test(ua) ? 'iOS' :
+             /Mac OS X/i.test(ua) ? 'macOS' :
+             /Linux/i.test(ua) ? 'Linux' : 'OS';
+    var br = /Edg\//i.test(ua) ? 'Edge' :
+             /OPR\/|Opera/i.test(ua) ? 'Opera' :
+             /Chrome\//i.test(ua) ? 'Chrome' :
+             /Safari\//i.test(ua) ? 'Safari' :
+             /Firefox\//i.test(ua) ? 'Firefox' : 'Browser';
+    var res = (window.screen && window.screen.width) ? ' (' + window.screen.width + 'x' + window.screen.height + ')' : '';
+    return os + ' - ' + br + res;
   }
+
   function getTz() {
-    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Jakarta"; } catch (e) { return "Asia/Jakarta"; }
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta'; }
+    catch (e) { return 'Asia/Jakarta'; }
   }
+
   window.__spsdGeo = {
-    location: "", ipIsp: "", lat: "", lon: "", mapsUrl: "",
+    location: '',
+    ipIsp: '',
+    lat: '',
+    lon: '',
+    mapsUrl: '',
     gpsReady: false,
-    device: getDevice(), timezone: getTz(), url: window.location.href.split("#")[0]
+    device: getDevice(),
+    timezone: getTz(),
+    url: window.location.href.split('#')[0]
   };
+
   function fetchJson(url, ms) {
     return new Promise(function(resolve, reject) {
-      var t = setTimeout(function() { reject(new Error("timeout")); }, ms);
-      fetch(url, { cache: "no-store" }).then(function(r) { return r.json(); }).then(function(d) { clearTimeout(t); resolve(d); }).catch(function(e) { clearTimeout(t); reject(e); });
+      var t = setTimeout(function() { reject(new Error('timeout')); }, ms);
+      fetch(url, { cache: 'no-store' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) { clearTimeout(t); resolve(d); })
+        .catch(function(e) { clearTimeout(t); reject(e); });
     });
   }
+
   var ipTask = (async function() {
     var g = window.__spsdGeo;
-    try {
-      var d = await fetchJson("https://ipwho.is/", 2500);
-      if (d && d.success !== false && d.ip) {
-        if (!g.location) g.location = [d.city, d.region, d.country].filter(Boolean).join(", ");
-        var isp = (d.connection && (d.connection.isp || d.connection.org)) || "";
-        if (!g.ipIsp) g.ipIsp = isp ? (d.ip + " (" + isp + ")") : d.ip;
+    var apis = [
+      async function() {
+        var d = await fetchJson('https://ipwho.is/', 2500);
+        if (d && d.success !== false && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country].filter(Boolean).join(', ');
+          var isp = (d.connection && (d.connection.isp || d.connection.org)) || '';
+          if (!g.ipIsp) g.ipIsp = isp ? (d.ip + ' (' + isp + ')') : d.ip;
+          return true;
+        }
+        return false;
+      },
+      async function() {
+        var d = await fetchJson('https://ipapi.co/json/', 2500);
+        if (d && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country_name].filter(Boolean).join(', ');
+          if (!g.ipIsp) g.ipIsp = d.org ? (d.ip + ' (' + d.org + ')') : d.ip;
+          return true;
+        }
+        return false;
       }
-    } catch (e) {}
+    ];
+    for (var i = 0; i < apis.length; i++) {
+      try { if (await apis[i]()) break; } catch (e) {}
+    }
   })();
+
+  function isLoginVisible() {
+    var inp = document.querySelector('input[type="text"], input:not([type])');
+    return !!(inp && inp.offsetParent !== null);
+  }
+
   function showGeoPromptModal(reasonText) {
-    if (!document.body) return;
-    var overlay = document.getElementById("spsd-geo-modal");
+    if (!document.body || !isLoginVisible()) return;
+    var overlay = document.getElementById('spsd-geo-modal');
     if (!overlay) {
-      overlay = document.createElement("div");
-      overlay.id = "spsd-geo-modal";
-      overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.65);backdrop-filter:blur(4px);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;";
+      overlay = document.createElement('div');
+      overlay.id = 'spsd-geo-modal';
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);backdrop-filter:blur(4px);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;';
       overlay.innerHTML =
         '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;max-width:390px;width:100%;padding:22px;color:#0f172a;box-shadow:0 20px 40px rgba(15,23,42,0.22);font-family:system-ui,-apple-system,sans-serif;">' +
           '<div style="font-size:16px;font-weight:700;margin-bottom:8px;">Izinkan Akses Lokasi</div>' +
@@ -46,24 +91,31 @@
           '<button type="button" id="spsd-geo-allow-btn" style="width:100%;background:#1d4ed8;color:#ffffff;border:none;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer;">Izinkan Akses Lokasi</button>' +
         '</div>';
       document.body.appendChild(overlay);
-      document.getElementById("spsd-geo-allow-btn").onclick = function() {
+      document.getElementById('spsd-geo-allow-btn').onclick = function() {
         window.__spsdRequestGeo(true);
       };
     }
-    var reason = document.getElementById("spsd-geo-reason");
+    var reason = document.getElementById('spsd-geo-reason');
     if (reason) reason.textContent = reasonText;
-    overlay.style.display = "flex";
+    overlay.style.display = 'flex';
   }
+
   function hideGeoPromptModal() {
-    var overlay = document.getElementById("spsd-geo-modal");
-    if (overlay) overlay.style.display = "none";
+    var overlay = document.getElementById('spsd-geo-modal');
+    if (overlay) overlay.style.display = 'none';
   }
+
   function requestPosition(highAcc, ms) {
     return new Promise(function(resolve, reject) {
       if (!navigator.geolocation) return reject({ code: 0 });
-      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: highAcc, timeout: ms, maximumAge: 10000 });
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: highAcc,
+        timeout: ms,
+        maximumAge: 10000
+      });
     });
   }
+
   var geoInFlight = null;
   window.__spsdRequestGeo = function(fromButton) {
     var g = window.__spsdGeo;
@@ -72,61 +124,99 @@
       return Promise.resolve(true);
     }
     if (geoInFlight && !fromButton) return geoInFlight;
+
     geoInFlight = (async function() {
       try {
         var pos;
         try { pos = await requestPosition(true, 8000); }
-        catch (errHigh) { if (errHigh && errHigh.code === 1) throw errHigh; pos = await requestPosition(false, 7000); }
+        catch (errHigh) {
+          if (errHigh && errHigh.code === 1) throw errHigh;
+          pos = await requestPosition(false, 7000);
+        }
         var lat = pos.coords.latitude.toFixed(6);
         var lon = pos.coords.longitude.toFixed(6);
         var acc = Math.round(pos.coords.accuracy || 0);
-        g.lat = String(lat); g.lon = String(lon); g.gpsReady = true;
-        g.mapsUrl = "https://www.google.com/maps?q=" + encodeURIComponent(lat + "," + lon);
+        g.lat = String(lat);
+        g.lon = String(lon);
+        g.gpsReady = true;
+        g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
         hideGeoPromptModal();
+
         try {
-          var rev = await fetchJson("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" + lat + "&longitude=" + lon + "&localityLanguage=id", 2200);
+          var rev = await fetchJson('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=id', 2200);
           if (rev) {
-            var area = [rev.locality, rev.city || rev.principalSubdivision, rev.countryName].filter(Boolean).join(", ");
-            if (area) g.location = area + " [GPS ±" + acc + "m]";
+            var area = [rev.locality, rev.city || rev.principalSubdivision, rev.countryName].filter(Boolean).join(', ');
+            if (area) g.location = area + ' [GPS ±' + acc + 'm]';
           }
-        } catch (eRev) { g.location = (g.location ? g.location + " " : "") + "[GPS ±" + acc + "m]"; }
+        } catch (eRev) {
+          g.location = (g.location ? g.location + ' ' : '') + '[GPS ±' + acc + 'm]';
+        }
         return true;
       } catch (err) {
-        g.gpsReady = false; g.lat = ""; g.lon = "";
+        g.gpsReady = false;
+        g.lat = '';
+        g.lon = '';
         var msg = (err && err.code === 1)
-          ? "Akses lokasi pada browser belum diizinkan. Silakan ubah izin Lokasi pada pengaturan URL browser menjadi Izinkan (Allow), lalu tekan tombol di bawah."
-          : "Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.";
+          ? 'Akses lokasi pada browser belum diizinkan. Ubah izin Lokasi di pengaturan sebelah alamat situs menjadi Izinkan (Allow), lalu tekan tombol di bawah.'
+          : 'Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.';
         showGeoPromptModal(msg);
         return false;
-      } finally { geoInFlight = null; }
+      } finally {
+        geoInFlight = null;
+      }
     })();
     return geoInFlight;
   };
+
+  window.getSpsdClientMeta = async function(triggerName) {
+    await window.__spsdRequestGeo(true);
+    await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 1500); })]);
+    return Object.assign({}, window.__spsdGeo, {
+      device: getDevice(),
+      timezone: getTz(),
+      url: window.location.href.split('#')[0],
+      trigger: triggerName || 'LOGIN'
+    });
+  };
+
   function patchPayloadObject(bodyObj) {
     var g = window.__spsdGeo;
-    var patch = { lat: g.lat, lon: g.lon, mapsUrl: g.mapsUrl, device: g.device, timezone: g.timezone, url: g.url };
+    var patch = {
+      lat: g.lat,
+      lon: g.lon,
+      mapsUrl: g.mapsUrl,
+      device: g.device,
+      timezone: g.timezone,
+      url: g.url
+    };
     if (g.location) patch.location = g.location;
     if (g.ipIsp) patch.ipIsp = g.ipIsp;
     Object.assign(bodyObj, patch);
     bodyObj.clientMeta = Object.assign({}, bodyObj.clientMeta || {}, patch);
     if (Array.isArray(bodyObj.args)) {
       for (var i = 0; i < bodyObj.args.length; i++) {
-        if (bodyObj.args[i] && typeof bodyObj.args[i] === "object") bodyObj.args[i] = Object.assign({}, bodyObj.args[i], patch);
+        if (bodyObj.args[i] && typeof bodyObj.args[i] === 'object') {
+          bodyObj.args[i] = Object.assign({}, bodyObj.args[i], patch);
+        }
       }
     }
     return bodyObj;
   }
+
   var origFetch = window.fetch;
-  if (typeof origFetch === "function") {
+  if (typeof origFetch === 'function') {
     window.fetch = async function(input, init) {
-      var urlStr = (typeof input === "string") ? input : (input && input.url ? input.url : "");
-      if (urlStr.indexOf("script.google.com") !== -1 && init && typeof init.body === "string") {
+      var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+      if (urlStr.indexOf('script.google.com') !== -1 && init && typeof init.body === 'string') {
         try {
           var bodyObj = JSON.parse(init.body);
-          if (bodyObj && bodyObj.action === "loginAndGetDashboard") {
+          if (bodyObj && bodyObj.action === 'loginAndGetDashboard') {
             var ok = await window.__spsdRequestGeo(true);
             if (!ok || !window.__spsdGeo.gpsReady || !window.__spsdGeo.lat) {
-              return new Response(JSON.stringify({ success: false, message: "Silakan izinkan akses lokasi pada browser terlebih dahulu." }), { status: 200, headers: { "Content-Type": "application/json" } });
+              return new Response(JSON.stringify({
+                success: false,
+                message: 'Silakan izinkan akses lokasi pada browser terlebih dahulu.'
+              }), { status: 200, headers: { 'Content-Type': 'application/json' } });
             }
             await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 1500); })]);
             patchPayloadObject(bodyObj);
@@ -137,19 +227,25 @@
       return origFetch.call(this, input, init);
     };
   }
+
   function initGeoAtStart() {
-    var oldBar = document.getElementById("spsd-mpromax-bar");
+    var oldBar = document.getElementById('spsd-mpromax-bar');
     if (oldBar && oldBar.parentNode) oldBar.parentNode.removeChild(oldBar);
     window.__spsdRequestGeo(false);
     if (navigator.permissions && navigator.permissions.query) {
-      navigator.permissions.query({ name: "geolocation" }).then(function(res) {
-        if (res.state === "prompt") {
-          showGeoPromptModal("Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.");
+      navigator.permissions.query({ name: 'geolocation' }).then(function(res) {
+        if (res.state !== 'granted') {
+          showGeoPromptModal('Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.');
         }
-      }).catch(function() {});
+      }).catch(function() {
+        showGeoPromptModal('Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.');
+      });
+    } else {
+      showGeoPromptModal('Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.');
     }
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initGeoAtStart);
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGeoAtStart);
   else initGeoAtStart();
 })();
 </script>
