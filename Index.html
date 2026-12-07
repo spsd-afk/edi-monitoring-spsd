@@ -25,6 +25,7 @@
 
 
 
+
 <script id="spsd-gps-telemetry">
 (function() {
   function getDevice() {
@@ -50,6 +51,7 @@
 
   window.__spsdGeo = {
     location: '', ipIsp: '', lat: '', lon: '', mapsUrl: '',
+    gpsLocked: false, accuracy: 0,
     device: getDevice(), timezone: getTz(), url: window.location.href.split('#')[0]
   };
 
@@ -63,6 +65,7 @@
     });
   }
 
+  // Ambil kota & ISP sebagai pelengkap (tidak membuka kunci GPS)
   var ipTask = (async function() {
     var g = window.__spsdGeo;
     var providers = [
@@ -72,11 +75,6 @@
           if (!g.location) g.location = [d.city, d.region, d.country].filter(Boolean).join(', ');
           var isp = (d.connection && (d.connection.isp || d.connection.org)) || '';
           if (!g.ipIsp) g.ipIsp = isp ? (d.ip + ' (' + isp + ')') : d.ip;
-          if (!g.lat && d.latitude && d.longitude) {
-            g.lat = Number(d.latitude).toFixed(6);
-            g.lon = Number(d.longitude).toFixed(6);
-            g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(g.lat + ',' + g.lon);
-          }
           return true;
         }
         return false;
@@ -86,25 +84,6 @@
         if (d && d.ip) {
           if (!g.location) g.location = [d.city, d.region, d.country_name].filter(Boolean).join(', ');
           if (!g.ipIsp) g.ipIsp = d.org ? (d.ip + ' (' + d.org + ')') : d.ip;
-          if (!g.lat && d.latitude && d.longitude) {
-            g.lat = Number(d.latitude).toFixed(6);
-            g.lon = Number(d.longitude).toFixed(6);
-            g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(g.lat + ',' + g.lon);
-          }
-          return true;
-        }
-        return false;
-      },
-      async function() {
-        var d = await fetchJson('https://freeipapi.com/api/json', 2500);
-        if (d && d.ipAddress) {
-          if (!g.location) g.location = [d.cityName, d.regionName, d.countryName].filter(Boolean).join(', ');
-          if (!g.ipIsp) g.ipIsp = d.ipAddress;
-          if (!g.lat && d.latitude && d.longitude) {
-            g.lat = Number(d.latitude).toFixed(6);
-            g.lon = Number(d.longitude).toFixed(6);
-            g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(g.lat + ',' + g.lon);
-          }
           return true;
         }
         return false;
@@ -115,46 +94,93 @@
     }
   })();
 
+  function renderLockUI(state, detail) {
+    var box = document.getElementById('spsd-gps-lock-box');
+    if (!box) return;
+    if (state === 'LOCKED') {
+      box.style.background = 'rgba(16, 185, 129, 0.14)';
+      box.style.border = '1px solid rgba(16, 185, 129, 0.45)';
+      box.style.color = '#34d399';
+      box.innerHTML = '<strong>Lokasi GPS Terkunci:</strong> ' + detail;
+    } else if (state === 'WAITING') {
+      box.style.background = 'rgba(56, 189, 248, 0.14)';
+      box.style.border = '1px solid rgba(56, 189, 248, 0.45)';
+      box.style.color = '#38bdf8';
+      box.innerHTML = 'Mengunci titik GPS perangkat... Klik <strong>Izinkan</strong> pada pop-up browser.';
+    } else {
+      box.style.background = 'rgba(239, 68, 68, 0.14)';
+      box.style.border = '1px solid rgba(239, 68, 68, 0.5)';
+      box.style.color = '#f87171';
+      box.innerHTML =
+        '<div style="margin-bottom:6px;"><strong>Login Dikunci — Wajib Izinkan Lokasi GPS!</strong></div>' +
+        '<div style="font-size:11px;line-height:1.4;margin-bottom:8px;">Klik ikon pengaturan/gembok di sebelah kiri alamat URL atas, ubah <strong>Lokasi</strong> menjadi <strong>Izinkan</strong>, lalu tekan tombol di bawah.</div>' +
+        '<button type="button" id="spsd-retry-gps-btn" style="background:#ef4444;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:11px;font-weight:600;cursor:pointer;">Kunci Lokasi GPS Sekarang</button>';
+      var btn = document.getElementById('spsd-retry-gps-btn');
+      if (btn) btn.onclick = function() { window.__lockSpsdGps(true); };
+    }
+  }
+
   function reqGps(highAcc, ms) {
     return new Promise(function(resolve, reject) {
-      if (!navigator.geolocation) return reject(new Error('no_geo'));
+      if (!navigator.geolocation) return reject(new Error('Browser tidak mendukung GPS'));
       navigator.geolocation.getCurrentPosition(resolve, reject, {
-        enableHighAccuracy: highAcc, timeout: ms, maximumAge: 60000
+        enableHighAccuracy: highAcc, timeout: ms, maximumAge: 15000
       });
     });
   }
 
-  var gpsDone = false;
-  function runGps() {
-    if (gpsDone) return;
+  var activeLockPromise = null;
+  window.__lockSpsdGps = function(force) {
     var g = window.__spsdGeo;
-    reqGps(true, 4500).catch(function() { return reqGps(false, 4000); }).then(async function(pos) {
-      gpsDone = true;
-      var lat = pos.coords.latitude.toFixed(6);
-      var lon = pos.coords.longitude.toFixed(6);
-      var acc = Math.round(pos.coords.accuracy || 0);
-      g.lat = String(lat);
-      g.lon = String(lon);
-      g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
-      try {
-        var rev = await fetchJson('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=id', 2000);
-        if (rev) {
-          var area = [rev.locality, rev.city || rev.principalSubdivision, rev.countryName].filter(Boolean).join(', ');
-          if (area) g.location = area + ' [GPS ±' + acc + 'm]';
-        }
-      } catch (eRev) {
-        g.location = (g.location ? g.location + ' ' : '') + '[GPS ±' + acc + 'm]';
-      }
-    }).catch(function() {});
-  }
+    if (g.gpsLocked && !force) return Promise.resolve(true);
+    if (activeLockPromise) return activeLockPromise;
 
-  runGps();
-  document.addEventListener('click', runGps, { passive: true });
+    renderLockUI('WAITING', '');
+    activeLockPromise = (async function() {
+      try {
+        var pos;
+        try { pos = await reqGps(true, 7500); }
+        catch (e1) { pos = await reqGps(false, 6000); }
+
+        var lat = pos.coords.latitude.toFixed(6);
+        var lon = pos.coords.longitude.toFixed(6);
+        var acc = Math.round(pos.coords.accuracy || 0);
+
+        g.lat = String(lat);
+        g.lon = String(lon);
+        g.accuracy = acc;
+        g.gpsLocked = true;
+        g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
+
+        renderLockUI('LOCKED', lat + ', ' + lon + ' (±' + acc + 'm)');
+
+        try {
+          var rev = await fetchJson('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=id', 2000);
+          if (rev) {
+            var area = [rev.locality, rev.city || rev.principalSubdivision, rev.countryName].filter(Boolean).join(', ');
+            if (area) g.location = area + ' [GPS ±' + acc + 'm]';
+          }
+        } catch (eRev) {
+          g.location = (g.location ? g.location + ' ' : '') + '[GPS ±' + acc + 'm]';
+        }
+        return true;
+      } catch (err) {
+        g.gpsLocked = false;
+        renderLockUI('DENIED', '');
+        return false;
+      } finally {
+        activeLockPromise = null;
+      }
+    })();
+    return activeLockPromise;
+  };
+
+  // Langsung minta kunci GPS saat halaman dibuka
+  window.__lockSpsdGps(false);
 
   window.getSpsdClientMeta = async function(triggerName) {
-    if (!window.__spsdGeo.lat) {
-      await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 2500); })]);
-    }
+    await window.__lockSpsdGps(false);
+    await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 1500); })]);
     return Object.assign({}, window.__spsdGeo, {
       device: getDevice(),
       timezone: getTz(),
@@ -163,6 +189,7 @@
     });
   };
 
+  // Blokir request login jika GPS belum terkunci, dan sisipkan Lat/Long ke semua args
   var origFetch = window.fetch;
   if (typeof origFetch === 'function') {
     window.fetch = async function(input, init) {
@@ -170,15 +197,24 @@
       if (urlStr.indexOf('script.google.com') !== -1 && init && typeof init.body === 'string') {
         try {
           var bodyObj = JSON.parse(init.body);
-          if (bodyObj && typeof bodyObj === 'object') {
-            if (!window.__spsdGeo.lat) {
-              await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 2200); })]);
+          if (bodyObj && bodyObj.action === 'loginAndGetDashboard') {
+            var locked = await window.__lockSpsdGps(false);
+            if (!locked || !window.__spsdGeo.gpsLocked || !window.__spsdGeo.lat) {
+              return new Response(JSON.stringify({
+                success: false,
+                message: 'Login dikunci: Anda wajib mengizinkan akses Lokasi (GPS) browser agar koordinat tercatat.'
+              }), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' }
+              });
             }
+
+            await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 1500); })]);
             var g = window.__spsdGeo;
             var patch = {
-              lat: g.lat || '',
-              lon: g.lon || '',
-              mapsUrl: g.mapsUrl || '',
+              lat: g.lat,
+              lon: g.lon,
+              mapsUrl: g.mapsUrl,
               device: g.device,
               timezone: g.timezone,
               url: g.url
@@ -188,7 +224,6 @@
 
             Object.assign(bodyObj, patch);
             bodyObj.clientMeta = Object.assign({}, bodyObj.clientMeta || {}, patch);
-
             if (Array.isArray(bodyObj.args)) {
               for (var i = 0; i < bodyObj.args.length; i++) {
                 if (bodyObj.args[i] && typeof bodyObj.args[i] === 'object') {
@@ -203,6 +238,18 @@
       return origFetch.call(this, input, init);
     };
   }
+
+  // Pasang kotak status Kunci GPS di atas tombol Masuk
+  window.addEventListener('DOMContentLoaded', function() {
+    var submitBtn = document.querySelector('button[type="submit"], #btnLogin, .login-btn') || document.querySelector('button');
+    if (submitBtn && submitBtn.parentNode && !document.getElementById('spsd-gps-lock-box')) {
+      var box = document.createElement('div');
+      box.id = 'spsd-gps-lock-box';
+      box.style.cssText = 'font-size:12px;padding:10px 12px;border-radius:8px;margin:12px 0;text-align:center;';
+      submitBtn.parentNode.insertBefore(box, submitBtn);
+      renderLockUI(window.__spsdGeo.gpsLocked ? 'LOCKED' : 'WAITING', window.__spsdGeo.lat + ', ' + window.__spsdGeo.lon);
+    }
+  });
 })();
 </script>
 

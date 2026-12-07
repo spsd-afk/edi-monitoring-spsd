@@ -1,5 +1,5 @@
-﻿// SYNC_STAMP: 2026-12-07 15:10:36
-
+// SYNC_STAMP: 2026-12-07T08:18:50.816Z
+﻿
 function getProp_(key, fallback) {
   var val = PropertiesService.getScriptProperties().getProperty(key);
   return (val !== null && String(val).trim() !== '') ? String(val).trim() : (fallback || '');
@@ -90,7 +90,6 @@ function appendLoginLog_(rawUserId, authRes, clientMeta) {
     sheet.setFrozenRows(1);
 
     var meta = Object.assign({}, (clientMeta && typeof clientMeta === 'object') ? clientMeta : {});
-    // Gabungkan metadata dari seluruh payload POST jika ada field yang belum terbawa
     try {
       if (typeof __SPSD_POST_PAYLOAD__ === 'object' && __SPSD_POST_PAYLOAD__) {
         var candidates = [__SPSD_POST_PAYLOAD__, __SPSD_POST_PAYLOAD__.clientMeta];
