@@ -15,12 +15,13 @@
     .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
   </style>
 
+
 <script>
 (function() {
   function detectDeviceSync() {
     var ua = navigator.userAgent || '';
     var os = 'OS Tidak Dikenal';
-    if (/Windows NT 10.0/i.test(ua)) os = 'Windows 10/11';
+    if (/Windows NT 10\.0/i.test(ua)) os = 'Windows 10/11';
     else if (/Windows/i.test(ua)) os = 'Windows';
     else if (/Android/i.test(ua)) os = 'Android';
     else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
@@ -28,11 +29,11 @@
     else if (/Linux/i.test(ua)) os = 'Linux';
 
     var browser = 'Browser';
-    if (/Edg//i.test(ua)) browser = 'Edge';
-    else if (/OPR/|Opera/i.test(ua)) browser = 'Opera';
-    else if (/Chrome//i.test(ua) && !/Edg//i.test(ua)) browser = 'Chrome';
-    else if (/Safari//i.test(ua) && !/Chrome//i.test(ua)) browser = 'Safari';
-    else if (/Firefox//i.test(ua)) browser = 'Firefox';
+    if (/Edg\//i.test(ua)) browser = 'Edge';
+    else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+    else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua)) browser = 'Chrome';
+    else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = 'Safari';
+    else if (/Firefox\//i.test(ua)) browser = 'Firefox';
 
     var res = (window.screen && window.screen.width && window.screen.height)
       ? ' (' + window.screen.width + 'x' + window.screen.height + ')'
@@ -49,14 +50,17 @@
   }
 
   window.__spsdTelemetry = {
-    ready: false,
-    promise: null,
+    ipReady: false,
+    gpsReady: false,
+    ipPromise: null,
+    gpsPromise: null,
     data: {
       location: '',
       ipIsp: '',
       lat: '',
       lon: '',
       mapsUrl: '',
+      gpsAccuracy: '',
       device: detectDeviceSync(),
       timezone: detectTimezoneSync(),
       url: window.location.href.split('#')[0]
@@ -73,74 +77,105 @@
     });
   }
 
-  window.__fetchSpsdGeo = function() {
-    if (window.__spsdTelemetry.ready) return Promise.resolve(window.__spsdTelemetry.data);
-    if (window.__spsdTelemetry.promise) return window.__spsdTelemetry.promise;
+  window.__fetchSpsdIp = function() {
+    if (window.__spsdTelemetry.ipReady) return Promise.resolve(window.__spsdTelemetry.data);
+    if (window.__spsdTelemetry.ipPromise) return window.__spsdTelemetry.ipPromise;
 
-    window.__spsdTelemetry.promise = (async function() {
+    window.__spsdTelemetry.ipPromise = (async function() {
       var t = window.__spsdTelemetry.data;
-      t.device = detectDeviceSync();
-      t.timezone = detectTimezoneSync();
-      t.url = window.location.href.split('#')[0];
-
-      // Provider 1: ipwho.is
       try {
         var d1 = await fetchWithTimeout('https://ipwho.is/', 2200);
         if (d1 && d1.success !== false && d1.ip) {
           var loc1 = [d1.city, d1.region, d1.country].filter(Boolean).join(', ');
           var isp1 = (d1.connection && (d1.connection.isp || d1.connection.org)) || '';
-          t.location = loc1 || 'Tidak terdeteksi';
+          if (!t.location) t.location = loc1 || 'Tidak terdeteksi';
           t.ipIsp = isp1 ? (d1.ip + ' (' + isp1 + ')') : d1.ip;
-          if (d1.latitude && d1.longitude) {
+          if (!t.lat && d1.latitude && d1.longitude) {
             t.lat = String(d1.latitude);
             t.lon = String(d1.longitude);
             t.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(t.lat + ',' + t.lon);
           }
-          window.__spsdTelemetry.ready = true;
+          window.__spsdTelemetry.ipReady = true;
           return t;
         }
       } catch (e1) {}
 
-      // Provider 2: freeipapi.com
       try {
         var d2 = await fetchWithTimeout('https://freeipapi.com/api/json', 2200);
         if (d2 && d2.ipAddress) {
           var loc2 = [d2.cityName, d2.regionName, d2.countryName].filter(Boolean).join(', ');
-          t.location = loc2 || 'Tidak terdeteksi';
+          if (!t.location) t.location = loc2 || 'Tidak terdeteksi';
           t.ipIsp = d2.ipAddress;
-          if (d2.latitude && d2.longitude) {
+          if (!t.lat && d2.latitude && d2.longitude) {
             t.lat = String(d2.latitude);
             t.lon = String(d2.longitude);
             t.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(t.lat + ',' + t.lon);
           }
-          window.__spsdTelemetry.ready = true;
+          window.__spsdTelemetry.ipReady = true;
           return t;
         }
       } catch (e2) {}
 
-      // Provider 3: ipapi.co
-      try {
-        var d3 = await fetchWithTimeout('https://ipapi.co/json/', 2200);
-        if (d3 && d3.ip) {
-          var loc3 = [d3.city, d3.region, d3.country_name].filter(Boolean).join(', ');
-          var isp3 = d3.org || d3.asn || '';
-          t.location = loc3 || 'Tidak terdeteksi';
-          t.ipIsp = isp3 ? (d3.ip + ' (' + isp3 + ')') : d3.ip;
-          if (d3.latitude && d3.longitude) {
-            t.lat = String(d3.latitude);
-            t.lon = String(d3.longitude);
-            t.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(t.lat + ',' + t.lon);
-          }
-          window.__spsdTelemetry.ready = true;
-          return t;
-        }
-      } catch (e3) {}
-
-      window.__spsdTelemetry.ready = true;
+      window.__spsdTelemetry.ipReady = true;
       return t;
     })();
 
-    return window.__spsdTelemetry.promise;
+    return window.__spsdTelemetry.ipPromise;
+  };
+
+  window.__fetchSpsdGps = function() {
+    if (window.__spsdTelemetry.gpsReady) return Promise.resolve(window.__spsdTelemetry.data);
+    if (window.__spsdTelemetry.gpsPromise) return window.__spsdTelemetry.gpsPromise;
+
+    window.__spsdTelemetry.gpsPromise = new Promise(function(resolve) {
+      var t = window.__spsdTelemetry.data;
+      if (!navigator.geolocation) {
+        window.__spsdTelemetry.gpsReady = true;
+        return resolve(t);
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        async function(pos) {
+          var lat = pos.coords.latitude.toFixed(6);
+          var lon = pos.coords.longitude.toFixed(6);
+          var acc = Math.round(pos.coords.accuracy || 0);
+
+          t.lat = String(lat);
+          t.lon = String(lon);
+          t.gpsAccuracy = acc ? ('±' + acc + 'm') : '';
+          t.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
+
+          try {
+            var rev = await fetchWithTimeout(
+              'https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=id',
+              2000
+            );
+            if (rev) {
+              var area = [rev.locality, rev.city || rev.principalSubdivision, rev.countryName].filter(Boolean).join(', ');
+              if (area) {
+                t.location = area + ' [GPS ' + t.gpsAccuracy + ']';
+              }
+            }
+          } catch (eRev) {
+            if (t.location && t.location !== 'Tidak terdeteksi') {
+              t.location = t.location + ' [GPS ' + t.gpsAccuracy + ']';
+            } else {
+              t.location = lat + ', ' + lon + ' [GPS ' + t.gpsAccuracy + ']';
+            }
+          }
+
+          window.__spsdTelemetry.gpsReady = true;
+          resolve(t);
+        },
+        function() {
+          window.__spsdTelemetry.gpsReady = true;
+          resolve(t);
+        },
+        { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
+      );
+    });
+
+    return window.__spsdTelemetry.gpsPromise;
   };
 
   window.getSpsdClientMeta = async function(triggerName) {
@@ -150,23 +185,24 @@
       url: window.location.href.split('#')[0],
       trigger: triggerName || 'LOGIN'
     });
+
     try {
-      var geo = await Promise.race([
-        window.__fetchSpsdGeo(),
-        new Promise(function(res) { setTimeout(function() { res(base); }, 2300); })
+      await Promise.race([
+        Promise.allSettled([window.__fetchSpsdIp(), window.__fetchSpsdGps()]),
+        new Promise(function(res) { setTimeout(res, 5200); })
       ]);
-      return Object.assign({}, base, geo, {
-        device: detectDeviceSync(),
-        timezone: detectTimezoneSync(),
-        url: window.location.href.split('#')[0],
-        trigger: triggerName || 'LOGIN'
-      });
-    } catch (e) {
-      return base;
-    }
+    } catch (e) {}
+
+    return Object.assign({}, base, window.__spsdTelemetry.data, {
+      device: detectDeviceSync(),
+      timezone: detectTimezoneSync(),
+      url: window.location.href.split('#')[0],
+      trigger: triggerName || 'LOGIN'
+    });
   };
 
-  window.__fetchSpsdGeo();
+  window.__fetchSpsdIp();
+  window.__fetchSpsdGps();
 })();
 </script>
 
