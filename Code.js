@@ -55,70 +55,94 @@ function getSheetByGidOrName_(ss, targetGid, targetName) {
 }
 
 
-function appendLoginLog_(cleanId, authResult, clientMeta) {
+function appendLoginLog_(rawUserId, authRes, clientMeta) {
   try {
-    var meta = (clientMeta && typeof clientMeta === 'object') ? clientMeta : {};
-    var trigger = String(meta.trigger || 'LOGIN').toUpperCase();
-    // Hindari spam log saat tab browser hanya di-refresh otomatis (kecuali login eksplisit / gagal)
-    if (trigger === 'AUTO_RESUME' && authResult && authResult.success) return;
-
     var ssId = '1BHxdGiL2uqFC-vu8-736XmKWRbFv0d2cBi_ryG_W1Hk';
-
     var ss = SpreadsheetApp.openById(ssId);
-    var sheetName = 'Log_Login';
-    var sheet = ss.getSheetByName(sheetName);
+    var sheet = ss.getSheetByName('Log_Login');
+    var headers = [
+      'Waktu (WIB)',
+      'Status',
+      'Aktivitas',
+      'User ID',
+      'Nama / Perusahaan',
+      'Role',
+      'Lokasi (Kota, Provinsi, Negara)',
+      'Alamat IP & ISP',
+      'Perangkat & Browser',
+      'Zona Waktu',
+      'URL Akses',
+      'Keterangan',
+      'Lokasi Maps'
+    ];
+
     if (!sheet) {
-      sheet = ss.insertSheet(sheetName);
-      var headers = [
-        'Waktu (WIB)',
-        'Status',
-        'Aktivitas',
-        'User ID',
-        'Nama / Perusahaan',
-        'Role',
-        'Lokasi (Kota, Provinsi, Negara)',
-        'Alamat IP & ISP',
-        'Perangkat & Browser',
-        'Zona Waktu',
-        'URL Akses',
-        'Keterangan'
-      ];
-      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      sheet = ss.insertSheet('Log_Login');
       sheet.getRange(1, 1, 1, headers.length)
+        .setValues([headers])
         .setFontWeight('bold')
         .setBackground('#0f172a')
         .setFontColor('#ffffff');
       sheet.setFrozenRows(1);
+    } else if (sheet.getLastColumn() < 13) {
+      sheet.getRange(1, 13)
+        .setValue('Lokasi Maps')
+        .setFontWeight('bold')
+        .setBackground('#0f172a')
+        .setFontColor('#ffffff');
     }
 
-    var waktuWib = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
-    var isOk = !!(authResult && authResult.success && authResult.user);
-    var statusLabel = isOk ? 'BERHASIL' : 'GAGAL';
-    var u = isOk ? authResult.user : {};
+    var meta = (clientMeta && typeof clientMeta === 'object') ? clientMeta : {};
+    var ok = !!(authRes && authRes.success && authRes.user);
+    var u = ok ? authRes.user : {};
+    var waktu = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+    var status = ok ? 'BERHASIL' : 'GAGAL';
+    var aktivitas = String(meta.trigger || 'LOGIN');
+    var userId = String((ok ? u.userId : rawUserId) || '-');
+    var nama = ok ? String(u.displayName || u.name || '-') : '-';
+    var role = ok ? String(u.role || '-') : '-';
 
-    var lokasi = String(meta.location || 'Tidak terdeteksi').slice(0, 120);
-    var ipIsp = String(meta.ipIsp || 'Tidak terdeteksi').slice(0, 120);
-    var device = String(meta.device || 'Tidak terdeteksi').slice(0, 120);
-    var tz = String(meta.timezone || '-').slice(0, 60);
-    var pageUrl = String(meta.url || '-').slice(0, 200);
-    var ket = isOk ? 'Akses dashboard diizinkan' : String((authResult && authResult.message) || 'Login ditolak').slice(0, 150);
+    var lokasi = String(meta.location || '').trim();
+    if (!lokasi || lokasi === 'Memuat lokasi...') lokasi = 'Tidak terdeteksi';
+
+    var ipIsp = String(meta.ipIsp || '').trim();
+    if (!ipIsp || ipIsp === '-') ipIsp = 'Tidak terdeteksi';
+
+    var device = String(meta.device || '').trim() || 'Browser Web';
+    var timezone = String(meta.timezone || '').trim() || 'Asia/Jakarta';
+    var urlAkses = String(meta.url || '').trim() || 'https://spsd-afk.github.io/edi-monitoring-spsd/';
+    var ket = ok ? 'Akses dashboard diizinkan' : String((authRes && authRes.message) || 'Login ditolak');
+
+    var lat = meta.lat !== undefined && meta.lat !== null ? String(meta.lat).trim() : '';
+    var lon = meta.lon !== undefined && meta.lon !== null ? String(meta.lon).trim() : '';
+    var mapsUrl = String(meta.mapsUrl || '').trim();
+    if (!mapsUrl) {
+      if (lat && lon && !isNaN(Number(lat)) && !isNaN(Number(lon))) {
+        mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
+      } else if (lokasi !== 'Tidak terdeteksi') {
+        mapsUrl = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lokasi);
+      } else {
+        mapsUrl = '-';
+      }
+    }
 
     sheet.appendRow([
-      waktuWib,
-      statusLabel,
-      trigger,
-      String(u.userId || cleanId || '-'),
-      String(u.displayName || '-'),
-      String(u.role || '-'),
+      waktu,
+      status,
+      aktivitas,
+      userId,
+      nama,
+      role,
       lokasi,
       ipIsp,
       device,
-      tz,
-      pageUrl,
-      ket
+      timezone,
+      urlAkses,
+      ket,
+      mapsUrl
     ]);
   } catch (err) {
-    console.error('Gagal menulis Log_Login:', err);
+    console.error('appendLoginLog_ error:', err);
   }
 }
 
@@ -219,4 +243,18 @@ function doPost(e) {
       .createTextOutput(JSON.stringify({ status: 'error', message: err.message || String(err) }))
       .setMimeType(ContentService.MimeType.JSON);
   }
+}
+
+function tesBuatLogLogin() {
+appendLoginLog_('TEST_ADMIN', {
+success: true,
+user: { userId: 'TEST_ADMIN', displayName: 'Uji Sistem Log', role: 'ADMIN' }
+}, {
+trigger: 'TES_MANUAL',
+location: 'Jakarta, Indonesia',
+ipIsp: '127.0.0.1 (Local Test)',
+device: 'Apps Script Editor',
+timezone: 'Asia/Jakarta',
+url: 'https://spsd-afk.github.io/edi-monitoring-spsd/'
+});
 }

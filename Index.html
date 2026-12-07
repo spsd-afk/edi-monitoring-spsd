@@ -14,6 +14,162 @@
     .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
     .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
   </style>
+
+<script>
+(function() {
+  function detectDeviceSync() {
+    var ua = navigator.userAgent || '';
+    var os = 'OS Tidak Dikenal';
+    if (/Windows NT 10.0/i.test(ua)) os = 'Windows 10/11';
+    else if (/Windows/i.test(ua)) os = 'Windows';
+    else if (/Android/i.test(ua)) os = 'Android';
+    else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+    else if (/Mac OS X/i.test(ua)) os = 'macOS';
+    else if (/Linux/i.test(ua)) os = 'Linux';
+
+    var browser = 'Browser';
+    if (/Edg//i.test(ua)) browser = 'Edge';
+    else if (/OPR/|Opera/i.test(ua)) browser = 'Opera';
+    else if (/Chrome//i.test(ua) && !/Edg//i.test(ua)) browser = 'Chrome';
+    else if (/Safari//i.test(ua) && !/Chrome//i.test(ua)) browser = 'Safari';
+    else if (/Firefox//i.test(ua)) browser = 'Firefox';
+
+    var res = (window.screen && window.screen.width && window.screen.height)
+      ? ' (' + window.screen.width + 'x' + window.screen.height + ')'
+      : '';
+    return os + ' - ' + browser + res;
+  }
+
+  function detectTimezoneSync() {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta';
+    } catch (e) {
+      return 'Asia/Jakarta';
+    }
+  }
+
+  window.__spsdTelemetry = {
+    ready: false,
+    promise: null,
+    data: {
+      location: '',
+      ipIsp: '',
+      lat: '',
+      lon: '',
+      mapsUrl: '',
+      device: detectDeviceSync(),
+      timezone: detectTimezoneSync(),
+      url: window.location.href.split('#')[0]
+    }
+  };
+
+  function fetchWithTimeout(url, ms) {
+    return new Promise(function(resolve, reject) {
+      var timer = setTimeout(function() { reject(new Error('timeout')); }, ms);
+      fetch(url, { cache: 'no-store' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) { clearTimeout(timer); resolve(d); })
+        .catch(function(e) { clearTimeout(timer); reject(e); });
+    });
+  }
+
+  window.__fetchSpsdGeo = function() {
+    if (window.__spsdTelemetry.ready) return Promise.resolve(window.__spsdTelemetry.data);
+    if (window.__spsdTelemetry.promise) return window.__spsdTelemetry.promise;
+
+    window.__spsdTelemetry.promise = (async function() {
+      var t = window.__spsdTelemetry.data;
+      t.device = detectDeviceSync();
+      t.timezone = detectTimezoneSync();
+      t.url = window.location.href.split('#')[0];
+
+      // Provider 1: ipwho.is
+      try {
+        var d1 = await fetchWithTimeout('https://ipwho.is/', 2200);
+        if (d1 && d1.success !== false && d1.ip) {
+          var loc1 = [d1.city, d1.region, d1.country].filter(Boolean).join(', ');
+          var isp1 = (d1.connection && (d1.connection.isp || d1.connection.org)) || '';
+          t.location = loc1 || 'Tidak terdeteksi';
+          t.ipIsp = isp1 ? (d1.ip + ' (' + isp1 + ')') : d1.ip;
+          if (d1.latitude && d1.longitude) {
+            t.lat = String(d1.latitude);
+            t.lon = String(d1.longitude);
+            t.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(t.lat + ',' + t.lon);
+          }
+          window.__spsdTelemetry.ready = true;
+          return t;
+        }
+      } catch (e1) {}
+
+      // Provider 2: freeipapi.com
+      try {
+        var d2 = await fetchWithTimeout('https://freeipapi.com/api/json', 2200);
+        if (d2 && d2.ipAddress) {
+          var loc2 = [d2.cityName, d2.regionName, d2.countryName].filter(Boolean).join(', ');
+          t.location = loc2 || 'Tidak terdeteksi';
+          t.ipIsp = d2.ipAddress;
+          if (d2.latitude && d2.longitude) {
+            t.lat = String(d2.latitude);
+            t.lon = String(d2.longitude);
+            t.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(t.lat + ',' + t.lon);
+          }
+          window.__spsdTelemetry.ready = true;
+          return t;
+        }
+      } catch (e2) {}
+
+      // Provider 3: ipapi.co
+      try {
+        var d3 = await fetchWithTimeout('https://ipapi.co/json/', 2200);
+        if (d3 && d3.ip) {
+          var loc3 = [d3.city, d3.region, d3.country_name].filter(Boolean).join(', ');
+          var isp3 = d3.org || d3.asn || '';
+          t.location = loc3 || 'Tidak terdeteksi';
+          t.ipIsp = isp3 ? (d3.ip + ' (' + isp3 + ')') : d3.ip;
+          if (d3.latitude && d3.longitude) {
+            t.lat = String(d3.latitude);
+            t.lon = String(d3.longitude);
+            t.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(t.lat + ',' + t.lon);
+          }
+          window.__spsdTelemetry.ready = true;
+          return t;
+        }
+      } catch (e3) {}
+
+      window.__spsdTelemetry.ready = true;
+      return t;
+    })();
+
+    return window.__spsdTelemetry.promise;
+  };
+
+  window.getSpsdClientMeta = async function(triggerName) {
+    var base = Object.assign({}, window.__spsdTelemetry.data, {
+      device: detectDeviceSync(),
+      timezone: detectTimezoneSync(),
+      url: window.location.href.split('#')[0],
+      trigger: triggerName || 'LOGIN'
+    });
+    try {
+      var geo = await Promise.race([
+        window.__fetchSpsdGeo(),
+        new Promise(function(res) { setTimeout(function() { res(base); }, 2300); })
+      ]);
+      return Object.assign({}, base, geo, {
+        device: detectDeviceSync(),
+        timezone: detectTimezoneSync(),
+        url: window.location.href.split('#')[0],
+        trigger: triggerName || 'LOGIN'
+      });
+    } catch (e) {
+      return base;
+    }
+  };
+
+  window.__fetchSpsdGeo();
+})();
+</script>
+
 </head>
 <body class="min-h-screen antialiased">
 
