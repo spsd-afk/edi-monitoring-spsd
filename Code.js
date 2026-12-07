@@ -1,3 +1,4 @@
+﻿// SYNC_STAMP: 2026-12-07 15:10:36
 
 function getProp_(key, fallback) {
   var val = PropertiesService.getScriptProperties().getProperty(key);
@@ -88,7 +89,33 @@ function appendLoginLog_(rawUserId, authRes, clientMeta) {
       .setFontColor('#ffffff');
     sheet.setFrozenRows(1);
 
-    var meta = (clientMeta && typeof clientMeta === 'object') ? clientMeta : {};
+    var meta = Object.assign({}, (clientMeta && typeof clientMeta === 'object') ? clientMeta : {});
+    // Gabungkan metadata dari seluruh payload POST jika ada field yang belum terbawa
+    try {
+      if (typeof __SPSD_POST_PAYLOAD__ === 'object' && __SPSD_POST_PAYLOAD__) {
+        var candidates = [__SPSD_POST_PAYLOAD__, __SPSD_POST_PAYLOAD__.clientMeta];
+        if (Array.isArray(__SPSD_POST_PAYLOAD__.args)) {
+          for (var i = 0; i < __SPSD_POST_PAYLOAD__.args.length; i++) {
+            if (__SPSD_POST_PAYLOAD__.args[i] && typeof __SPSD_POST_PAYLOAD__.args[i] === 'object') {
+              candidates.push(__SPSD_POST_PAYLOAD__.args[i]);
+            }
+          }
+        }
+        var fields = ['lat', 'lon', 'mapsUrl', 'location', 'ipIsp', 'device', 'timezone', 'url', 'trigger'];
+        for (var c = 0; c < candidates.length; c++) {
+          var src = candidates[c];
+          if (!src || typeof src !== 'object') continue;
+          for (var f = 0; f < fields.length; f++) {
+            var k = fields[f];
+            if ((!meta[k] || meta[k] === 'Tidak terdeteksi' || meta[k] === '-') &&
+                src[k] !== undefined && src[k] !== null && String(src[k]).trim() !== '') {
+              meta[k] = String(src[k]).trim();
+            }
+          }
+        }
+      }
+    } catch (mergeErr) {}
+
     var ok = !!(authRes && authRes.success && authRes.user);
     var u = ok ? authRes.user : {};
     var waktu = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
@@ -222,9 +249,11 @@ function loginAndGetDashboard(userId, forceRefresh, clientMeta) {
     };
   }
 }
+var __SPSD_POST_PAYLOAD__ = null;
 function doPost(e) {
   try {
     var payload = JSON.parse(e.postData.contents);
+    __SPSD_POST_PAYLOAD__ = payload;
     var fnName = payload.action;
     var args = payload.args || [];
     var allowedActions = ['warmup', 'loginAndGetDashboard', 'getDocItemsBatch'];
@@ -258,3 +287,4 @@ timezone: 'Asia/Jakarta',
 url: 'https://spsd-afk.github.io/edi-monitoring-spsd/'
 });
 }
+

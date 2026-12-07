@@ -39,32 +39,54 @@
 
   var ipTask = (async function() {
     var g = window.__spsdGeo;
-    try {
-      var d1 = await fetchJson('https://ipwho.is/', 2500);
-      if (d1 && d1.success !== false && d1.ip) {
-        if (!g.location) g.location = [d1.city, d1.region, d1.country].filter(Boolean).join(', ');
-        var isp1 = (d1.connection && (d1.connection.isp || d1.connection.org)) || '';
-        g.ipIsp = isp1 ? (d1.ip + ' (' + isp1 + ')') : d1.ip;
-        if (!g.lat && d1.latitude && d1.longitude) {
-          g.lat = Number(d1.latitude).toFixed(6);
-          g.lon = Number(d1.longitude).toFixed(6);
-          g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(g.lat + ',' + g.lon);
+    var providers = [
+      async function() {
+        var d = await fetchJson('https://ipwho.is/', 2500);
+        if (d && d.success !== false && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country].filter(Boolean).join(', ');
+          var isp = (d.connection && (d.connection.isp || d.connection.org)) || '';
+          if (!g.ipIsp) g.ipIsp = isp ? (d.ip + ' (' + isp + ')') : d.ip;
+          if (!g.lat && d.latitude && d.longitude) {
+            g.lat = Number(d.latitude).toFixed(6);
+            g.lon = Number(d.longitude).toFixed(6);
+            g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(g.lat + ',' + g.lon);
+          }
+          return true;
         }
-        return;
-      }
-    } catch (e1) {}
-    try {
-      var d2 = await fetchJson('https://freeipapi.com/api/json', 2500);
-      if (d2 && d2.ipAddress) {
-        if (!g.location) g.location = [d2.cityName, d2.regionName, d2.countryName].filter(Boolean).join(', ');
-        g.ipIsp = d2.ipAddress;
-        if (!g.lat && d2.latitude && d2.longitude) {
-          g.lat = Number(d2.latitude).toFixed(6);
-          g.lon = Number(d2.longitude).toFixed(6);
-          g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(g.lat + ',' + g.lon);
+        return false;
+      },
+      async function() {
+        var d = await fetchJson('https://ipapi.co/json/', 2500);
+        if (d && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country_name].filter(Boolean).join(', ');
+          if (!g.ipIsp) g.ipIsp = d.org ? (d.ip + ' (' + d.org + ')') : d.ip;
+          if (!g.lat && d.latitude && d.longitude) {
+            g.lat = Number(d.latitude).toFixed(6);
+            g.lon = Number(d.longitude).toFixed(6);
+            g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(g.lat + ',' + g.lon);
+          }
+          return true;
         }
+        return false;
+      },
+      async function() {
+        var d = await fetchJson('https://freeipapi.com/api/json', 2500);
+        if (d && d.ipAddress) {
+          if (!g.location) g.location = [d.cityName, d.regionName, d.countryName].filter(Boolean).join(', ');
+          if (!g.ipIsp) g.ipIsp = d.ipAddress;
+          if (!g.lat && d.latitude && d.longitude) {
+            g.lat = Number(d.latitude).toFixed(6);
+            g.lon = Number(d.longitude).toFixed(6);
+            g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(g.lat + ',' + g.lon);
+          }
+          return true;
+        }
+        return false;
       }
-    } catch (e2) {}
+    ];
+    for (var i = 0; i < providers.length; i++) {
+      try { if (await providers[i]()) break; } catch (e) {}
+    }
   })();
 
   function reqGps(highAcc, ms) {
@@ -76,12 +98,12 @@
     });
   }
 
-  var gpsTask = (async function() {
+  var gpsDone = false;
+  function runGps() {
+    if (gpsDone) return;
     var g = window.__spsdGeo;
-    try {
-      var pos;
-      try { pos = await reqGps(true, 4500); }
-      catch (e) { pos = await reqGps(false, 4000); }
+    reqGps(true, 4500).catch(function() { return reqGps(false, 4000); }).then(async function(pos) {
+      gpsDone = true;
       var lat = pos.coords.latitude.toFixed(6);
       var lon = pos.coords.longitude.toFixed(6);
       var acc = Math.round(pos.coords.accuracy || 0);
@@ -97,14 +119,16 @@
       } catch (eRev) {
         g.location = (g.location ? g.location + ' ' : '') + '[GPS ±' + acc + 'm]';
       }
-    } catch (eGeo) {}
-  })();
+    }).catch(function() {});
+  }
+
+  runGps();
+  document.addEventListener('click', runGps, { passive: true });
 
   window.getSpsdClientMeta = async function(triggerName) {
-    await Promise.race([
-      Promise.allSettled([ipTask, gpsTask]),
-      new Promise(function(r) { setTimeout(r, 4000); })
-    ]);
+    if (!window.__spsdGeo.lat) {
+      await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 2500); })]);
+    }
     return Object.assign({}, window.__spsdGeo, {
       device: getDevice(),
       timezone: getTz(),
@@ -113,31 +137,40 @@
     });
   };
 
-  // Sisipkan koordinat secara aman tanpa mengubah header/tipe request asli
   var origFetch = window.fetch;
   if (typeof origFetch === 'function') {
-    window.fetch = function(input, init) {
+    window.fetch = async function(input, init) {
       var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
       if (urlStr.indexOf('script.google.com') !== -1 && init && typeof init.body === 'string') {
         try {
           var bodyObj = JSON.parse(init.body);
-          var g = window.__spsdGeo;
           if (bodyObj && typeof bodyObj === 'object') {
-            bodyObj.clientMeta = Object.assign({}, bodyObj.clientMeta || {}, {
-              location: g.location || (bodyObj.clientMeta && bodyObj.clientMeta.location) || '',
-              ipIsp: g.ipIsp || (bodyObj.clientMeta && bodyObj.clientMeta.ipIsp) || '',
+            if (!window.__spsdGeo.lat) {
+              await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 2200); })]);
+            }
+            var g = window.__spsdGeo;
+            var patch = {
               lat: g.lat || '',
               lon: g.lon || '',
               mapsUrl: g.mapsUrl || '',
               device: g.device,
               timezone: g.timezone,
               url: g.url
-            });
-            if (Array.isArray(bodyObj.args) && bodyObj.args.length >= 2 && typeof bodyObj.args[1] === 'object') {
-              bodyObj.args[1] = Object.assign({}, bodyObj.args[1], bodyObj.clientMeta);
+            };
+            if (g.location) patch.location = g.location;
+            if (g.ipIsp) patch.ipIsp = g.ipIsp;
+
+            Object.assign(bodyObj, patch);
+            bodyObj.clientMeta = Object.assign({}, bodyObj.clientMeta || {}, patch);
+
+            if (Array.isArray(bodyObj.args)) {
+              for (var i = 0; i < bodyObj.args.length; i++) {
+                if (bodyObj.args[i] && typeof bodyObj.args[i] === 'object') {
+                  bodyObj.args[i] = Object.assign({}, bodyObj.args[i], patch);
+                }
+              }
             }
-            var newInit = Object.assign({}, init, { body: JSON.stringify(bodyObj) });
-            return origFetch.call(this, input, newInit);
+            init = Object.assign({}, init, { body: JSON.stringify(bodyObj) });
           }
         } catch (e) {}
       }
