@@ -2,8 +2,8 @@
 (function() {
   function getDevice() {
     var ua = navigator.userAgent || "";
-    var os = /Windows NT 10\.0/i.test(ua) ? "Windows 10/11" : /Windows/i.test(ua) ? "Windows" : /Android/i.test(ua) ? "Android" : /iPhone|iPad|iPod/i.test(ua) ? "iOS" : /Mac OS X/i.test(ua) ? "macOS" : /Linux/i.test(ua) ? "Linux" : "OS";
-    var br = /Edg\//i.test(ua) ? "Edge" : /OPR\/|Opera/i.test(ua) ? "Opera" : /Chrome\//i.test(ua) ? "Chrome" : /Safari\//i.test(ua) ? "Safari" : /Firefox\//i.test(ua) ? "Firefox" : "Browser";
+    var os = /Windows NT 10.0/i.test(ua) ? "Windows 10/11" : /Windows/i.test(ua) ? "Windows" : /Android/i.test(ua) ? "Android" : /iPhone|iPad|iPod/i.test(ua) ? "iOS" : /Mac OS X/i.test(ua) ? "macOS" : /Linux/i.test(ua) ? "Linux" : "OS";
+    var br = /Edg//i.test(ua) ? "Edge" : /OPR/|Opera/i.test(ua) ? "Opera" : /Chrome//i.test(ua) ? "Chrome" : /Safari//i.test(ua) ? "Safari" : /Firefox//i.test(ua) ? "Firefox" : "Browser";
     var res = (window.screen && window.screen.width) ? " (" + window.screen.width + "x" + window.screen.height + ")" : "";
     return os + " - " + br + res;
   }
@@ -12,7 +12,7 @@
   }
   window.__spsdGeo = {
     location: "", ipIsp: "", lat: "", lon: "", mapsUrl: "",
-    gpsReady: false, accuracy: 0,
+    gpsReady: false,
     device: getDevice(), timezone: getTz(), url: window.location.href.split("#")[0]
   };
   function fetchJson(url, ms) {
@@ -32,108 +32,46 @@
       }
     } catch (e) {}
   })();
-  function getLoginButton() {
-    var btns = Array.prototype.slice.call(document.querySelectorAll("button, input[type=submit]"));
-    for (var i = 0; i < btns.length; i++) {
-      if (btns[i].id === "spsd-mpromax-retry" || btns[i].id === "spsd-inline-retry") continue;
-      var txt = (btns[i].textContent || btns[i].value || "").toLowerCase();
-      if (txt.indexOf("masuk") !== -1 || txt.indexOf("login") !== -1 || txt.indexOf("akses lokasi") !== -1 || txt.indexOf("memuat") !== -1 || btns[i].type === "submit") return btns[i];
-    }
-    return null;
-  }
-  function isLoginScreenVisible() {
-    var btn = getLoginButton();
-    return !!(btn && btn.offsetParent !== null);
-  }
-  var wasDisabledByGeo = false;
-  function setLoginButtonState(ready, msg) {
-    var btn = getLoginButton();
-    if (!btn) return;
-    if (!btn.dataset.origText) btn.dataset.origText = (btn.textContent || btn.value || "Masuk ke Dashboard").trim();
-    if (ready) {
-      if (wasDisabledByGeo) {
-        btn.disabled = false; btn.style.opacity = "1"; btn.style.cursor = "pointer";
-        if (btn.tagName === "INPUT") btn.value = btn.dataset.origText; else btn.textContent = btn.dataset.origText;
-        wasDisabledByGeo = false;
-      }
-    } else {
-      wasDisabledByGeo = true;
-      btn.disabled = true; btn.style.opacity = "0.5"; btn.style.cursor = "not-allowed";
-      if (btn.tagName === "INPUT") btn.value = msg || "Izinkan Akses Lokasi Dahulu"; else btn.textContent = msg || "Izinkan Akses Lokasi Dahulu";
-    }
-  }
-  function ensureModal(statusText, isError) {
-    if (!document.body || !isLoginScreenVisible()) return;
-    var overlay = document.getElementById("spsd-mpromax-modal");
+  function showGeoPromptModal(reasonText) {
+    if (!document.body) return;
+    var overlay = document.getElementById("spsd-geo-modal");
     if (!overlay) {
       overlay = document.createElement("div");
-      overlay.id = "spsd-mpromax-modal";
-      overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(2,6,23,0.88);backdrop-filter:blur(6px);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;";
+      overlay.id = "spsd-geo-modal";
+      overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.65);backdrop-filter:blur(4px);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;";
       overlay.innerHTML =
-        "<div style=\"background:#0f172a;border:1px solid #334155;border-radius:16px;max-width:410px;width:100%;padding:22px;color:#f8fafc;box-shadow:0 24px 48px rgba(0,0,0,0.75);font-family:system-ui,-apple-system,sans-serif;\">" +
-          "<div style=\"display:flex;align-items:center;gap:10px;margin-bottom:12px;\">" +
-            "<span id=\"spsd-mpromax-badge\" style=\"background:#38bdf8;color:#0f172a;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:800;\">AKSES LOKASI</span>" +
-            "<div style=\"font-size:16px;font-weight:700;\">Izinkan Akses Lokasi</div>" +
-          "</div>" +
-          "<p id=\"spsd-mpromax-reason\" style=\"font-size:13px;color:#e2e8f0;line-height:1.5;margin:0 0 12px 0;\"></p>" +
-          "<div style=\"background:#1e293b;border-radius:10px;padding:10px 12px;font-size:12px;color:#94a3b8;line-height:1.55;margin-bottom:16px;\">" +
-            "<div>1. Tekan tombol hijau <strong>Izinkan Akses Lokasi</strong> di bawah.</div>" +
-            "<div>2. Pilih <strong>Izinkan / Allow</strong> pada pop-up permintaan lokasi browser.</div>" +
-            "<div>3. Pastikan fitur <strong>Lokasi (GPS)</strong> pada perangkat aktif.</div>" +
-          "</div>" +
-          "<button type=\"button\" id=\"spsd-mpromax-retry\" style=\"width:100%;background:#10b981;color:#022c22;border:none;border-radius:10px;padding:12px 16px;font-size:14px;font-weight:800;cursor:pointer;\">Izinkan Akses Lokasi</button>" +
-        "</div>";
+        '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;max-width:390px;width:100%;padding:22px;color:#0f172a;box-shadow:0 20px 40px rgba(15,23,42,0.22);font-family:system-ui,-apple-system,sans-serif;">' +
+          '<div style="font-size:16px;font-weight:700;margin-bottom:8px;">Izinkan Akses Lokasi</div>' +
+          '<p id="spsd-geo-reason" style="font-size:13px;color:#475569;line-height:1.55;margin:0 0 16px 0;"></p>' +
+          '<button type="button" id="spsd-geo-allow-btn" style="width:100%;background:#1d4ed8;color:#ffffff;border:none;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer;">Izinkan Akses Lokasi</button>' +
+        '</div>';
       document.body.appendChild(overlay);
-      document.getElementById("spsd-mpromax-retry").onclick = function() { window.__mpromaxReqGeo(true); };
+      document.getElementById("spsd-geo-allow-btn").onclick = function() {
+        window.__spsdRequestGeo(true);
+      };
     }
-    var badge = document.getElementById("spsd-mpromax-badge");
-    var reason = document.getElementById("spsd-mpromax-reason");
-    if (badge) { badge.style.background = isError ? "#ef4444" : "#38bdf8"; badge.style.color = isError ? "#fff" : "#0f172a"; }
-    if (reason) reason.textContent = statusText;
+    var reason = document.getElementById("spsd-geo-reason");
+    if (reason) reason.textContent = reasonText;
     overlay.style.display = "flex";
   }
-  function hideModal() {
-    var overlay = document.getElementById("spsd-mpromax-modal");
+  function hideGeoPromptModal() {
+    var overlay = document.getElementById("spsd-geo-modal");
     if (overlay) overlay.style.display = "none";
-  }
-  function updateInlineBar(state, text) {
-    var btn = getLoginButton();
-    if (btn && btn.parentNode && !document.getElementById("spsd-mpromax-bar")) {
-      var bar = document.createElement("div");
-      bar.id = "spsd-mpromax-bar";
-      bar.style.cssText = "font-size:12px;padding:10px 12px;border-radius:8px;margin:12px 0;text-align:center;";
-      btn.parentNode.insertBefore(bar, btn);
-    }
-    var box = document.getElementById("spsd-mpromax-bar");
-    if (!box) return;
-    if (state === "READY") {
-      box.style.background = "rgba(16, 185, 129, 0.15)"; box.style.border = "1px solid rgba(16, 185, 129, 0.45)"; box.style.color = "#10b981";
-      box.innerHTML = "<strong>Lokasi Terdeteksi:</strong> " + text;
-    } else {
-      box.style.background = "rgba(56, 189, 248, 0.12)"; box.style.border = "1px solid rgba(56, 189, 248, 0.4)"; box.style.color = "#0284c7";
-      box.innerHTML = "<strong>Akses Lokasi Diperlukan</strong><br><button type=\"button\" id=\"spsd-inline-retry\" style=\"margin-top:6px;background:#0284c7;color:#fff;border:none;border-radius:6px;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer;\">Izinkan Akses Lokasi</button>";
-      var rBtn = document.getElementById("spsd-inline-retry");
-      if (rBtn) rBtn.onclick = function() { window.__mpromaxReqGeo(true); };
-    }
   }
   function requestPosition(highAcc, ms) {
     return new Promise(function(resolve, reject) {
-      if (!navigator.geolocation) return reject({ code: 0, message: "Browser tidak mendukung layanan lokasi." });
+      if (!navigator.geolocation) return reject({ code: 0 });
       navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: highAcc, timeout: ms, maximumAge: 10000 });
     });
   }
   var geoInFlight = null;
-  window.__mpromaxReqGeo = function(fromUserTap) {
+  window.__spsdRequestGeo = function(fromButton) {
     var g = window.__spsdGeo;
     if (g.gpsReady && g.lat && g.lon) {
-      setLoginButtonState(true);
-      updateInlineBar("READY", g.lat + ", " + g.lon + " (±" + g.accuracy + "m)");
-      hideModal();
+      hideGeoPromptModal();
       return Promise.resolve(true);
     }
-    if (geoInFlight && !fromUserTap) return geoInFlight;
-    setLoginButtonState(false, "Memeriksa Akses Lokasi...");
-    if (fromUserTap) ensureModal("Mendeteksi lokasi perangkat... Pilih Izinkan / Allow pada pop-up browser.", false);
+    if (geoInFlight && !fromButton) return geoInFlight;
     geoInFlight = (async function() {
       try {
         var pos;
@@ -142,26 +80,23 @@
         var lat = pos.coords.latitude.toFixed(6);
         var lon = pos.coords.longitude.toFixed(6);
         var acc = Math.round(pos.coords.accuracy || 0);
-        g.lat = String(lat); g.lon = String(lon); g.accuracy = acc; g.gpsReady = true;
+        g.lat = String(lat); g.lon = String(lon); g.gpsReady = true;
         g.mapsUrl = "https://www.google.com/maps?q=" + encodeURIComponent(lat + "," + lon);
-        setLoginButtonState(true); hideModal();
-        updateInlineBar("READY", lat + ", " + lon + " (±" + acc + "m)");
+        hideGeoPromptModal();
         try {
           var rev = await fetchJson("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" + lat + "&longitude=" + lon + "&localityLanguage=id", 2200);
           if (rev) {
             var area = [rev.locality, rev.city || rev.principalSubdivision, rev.countryName].filter(Boolean).join(", ");
-            if (area) { g.location = area + " [GPS ±" + acc + "m]"; updateInlineBar("READY", lat + ", " + lon + " — " + area); }
+            if (area) g.location = area + " [GPS ±" + acc + "m]";
           }
         } catch (eRev) { g.location = (g.location ? g.location + " " : "") + "[GPS ±" + acc + "m]"; }
         return true;
       } catch (err) {
         g.gpsReady = false; g.lat = ""; g.lon = "";
-        setLoginButtonState(false, "Izinkan Akses Lokasi Dahulu");
-        updateInlineBar("NEEDED", "");
         var msg = (err && err.code === 1)
-          ? "Akses lokasi belum diizinkan pada browser. Ubah izin Lokasi di ikon gembok/pengaturan URL menjadi Izinkan (Allow), lalu tekan tombol di bawah."
-          : "Lokasi perangkat belum terdeteksi. Pastikan fitur Lokasi (GPS) di perangkat aktif, lalu tekan tombol di bawah.";
-        ensureModal(msg, true);
+          ? "Akses lokasi pada browser belum diizinkan. Silakan ubah izin Lokasi pada pengaturan URL browser menjadi Izinkan (Allow), lalu tekan tombol di bawah."
+          : "Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.";
+        showGeoPromptModal(msg);
         return false;
       } finally { geoInFlight = null; }
     })();
@@ -189,7 +124,7 @@
         try {
           var bodyObj = JSON.parse(init.body);
           if (bodyObj && bodyObj.action === "loginAndGetDashboard") {
-            var ok = await window.__mpromaxReqGeo(true);
+            var ok = await window.__spsdRequestGeo(true);
             if (!ok || !window.__spsdGeo.gpsReady || !window.__spsdGeo.lat) {
               return new Response(JSON.stringify({ success: false, message: "Silakan izinkan akses lokasi pada browser terlebih dahulu." }), { status: 200, headers: { "Content-Type": "application/json" } });
             }
@@ -202,33 +137,20 @@
       return origFetch.call(this, input, init);
     };
   }
-  var initialPromptChecked = false;
-  function enforceGeoAccess() {
-    if (!isLoginScreenVisible()) return;
-    if (window.__spsdGeo.gpsReady && window.__spsdGeo.lat) {
-      setLoginButtonState(true);
-      hideModal();
-    } else {
-      setLoginButtonState(false, "Izinkan Akses Lokasi Dahulu");
-      updateInlineBar("NEEDED", "");
-      if (!initialPromptChecked) {
-        initialPromptChecked = true;
-        if (navigator.permissions && navigator.permissions.query) {
-          navigator.permissions.query({ name: "geolocation" }).then(function(res) {
-            if (res.state !== "granted") {
-              ensureModal("Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.", false);
-            }
-          }).catch(function() {
-            ensureModal("Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.", false);
-          });
-        } else {
-          ensureModal("Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.", false);
+  function initGeoAtStart() {
+    var oldBar = document.getElementById("spsd-mpromax-bar");
+    if (oldBar && oldBar.parentNode) oldBar.parentNode.removeChild(oldBar);
+    window.__spsdRequestGeo(false);
+    if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: "geolocation" }).then(function(res) {
+        if (res.state === "prompt") {
+          showGeoPromptModal("Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.");
         }
-      }
+      }).catch(function() {});
     }
   }
-  window.addEventListener("DOMContentLoaded", function() { enforceGeoAccess(); window.__mpromaxReqGeo(false); });
-  setInterval(enforceGeoAccess, 900);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initGeoAtStart);
+  else initGeoAtStart();
 })();
 </script>
 <div id="view-NFPM" class="role-view hidden space-y-4">
