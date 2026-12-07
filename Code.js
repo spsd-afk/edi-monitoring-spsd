@@ -62,8 +62,7 @@ function appendLoginLog_(cleanId, authResult, clientMeta) {
     // Hindari spam log saat tab browser hanya di-refresh otomatis (kecuali login eksplisit / gagal)
     if (trigger === 'AUTO_RESUME' && authResult && authResult.success) return;
 
-    var ssId = getProp_('USER_SPREADSHEET_ID', '') || getProp_('DATA_SPREADSHEET_ID', '');
-    if (!ssId) return;
+    var ssId = '1BHxdGiL2uqFC-vu8-736XmKWRbFv0d2cBi_ryG_W1Hk';
 
     var ss = SpreadsheetApp.openById(ssId);
     var sheetName = 'Log_Login';
