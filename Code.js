@@ -86,17 +86,11 @@ function appendLoginLog_(rawUserId, authRes, clientMeta) {
         .setFontColor('#ffffff');
       sheet.setFrozenRows(1);
     } else {
-      var lastCol = sheet.getLastColumn();
-      if (lastCol < 14) {
-        sheet.getRange(1, 13, 1, 2)
-          .setValues([['Koordinat (Lat, Long)', 'Lokasi Maps']])
-          .setFontWeight('bold')
-          .setBackground('#0f172a')
-          .setFontColor('#ffffff');
-      } else {
-        sheet.getRange(1, 13).setValue('Koordinat (Lat, Long)');
-        sheet.getRange(1, 14).setValue('Lokasi Maps');
-      }
+      sheet.getRange(1, 1, 1, headers.length)
+        .setValues([headers])
+        .setFontWeight('bold')
+        .setBackground('#0f172a')
+        .setFontColor('#ffffff');
     }
 
     var meta = (clientMeta && typeof clientMeta === 'object') ? clientMeta : {};
@@ -122,7 +116,7 @@ function appendLoginLog_(rawUserId, authRes, clientMeta) {
 
     var lat = meta.lat !== undefined && meta.lat !== null ? String(meta.lat).trim() : '';
     var lon = meta.lon !== undefined && meta.lon !== null ? String(meta.lon).trim() : '';
-    var hasCoord = lat && lon && !isNaN(Number(lat)) && !isNaN(Number(lon));
+    var hasCoord = lat !== '' && lon !== '' && !isNaN(Number(lat)) && !isNaN(Number(lon));
     var coordText = hasCoord ? (lat + ', ' + lon) : 'Tidak terdeteksi';
 
     var mapsUrl = String(meta.mapsUrl || '').trim();

@@ -18,6 +18,8 @@
 
 
 
+
+
 <script id="spsd-gps-telemetry">
 (function() {
   function detectDeviceSync() {
@@ -170,9 +172,7 @@
             ? (t.location + ' [GPS ' + t.gpsAccuracy + ']')
             : (lat + ', ' + lon + ' [GPS ' + t.gpsAccuracy + ']');
         }
-      } catch (eGeo) {
-        // Izin GPS ditolak/tidak tersedia -> tetap gunakan lat/lon dari IP
-      }
+      } catch (eGeo) {}
       window.__spsdTelemetry.gpsReady = true;
       return t;
     })();
@@ -193,7 +193,6 @@
     });
   };
 
-  // Interceptor otomatis: menyuntikkan lat, lon, mapsUrl ke setiap request login
   var origFetch = window.fetch;
   if (typeof origFetch === 'function') {
     window.fetch = async function(input, init) {
