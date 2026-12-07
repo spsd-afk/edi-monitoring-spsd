@@ -16,7 +16,9 @@
   </style>
 
 
-<script>
+
+
+<script id="spsd-gps-telemetry">
 (function() {
   function detectDeviceSync() {
     var ua = navigator.userAgent || '';
@@ -42,11 +44,8 @@
   }
 
   function detectTimezoneSync() {
-    try {
-      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta';
-    } catch (e) {
-      return 'Asia/Jakarta';
-    }
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta'; }
+    catch (e) { return 'Asia/Jakarta'; }
   }
 
   window.__spsdTelemetry = {
@@ -67,7 +66,7 @@
     }
   };
 
-  function fetchWithTimeout(url, ms) {
+  function fetchJsonTimeout(url, ms) {
     return new Promise(function(resolve, reject) {
       var timer = setTimeout(function() { reject(new Error('timeout')); }, ms);
       fetch(url, { cache: 'no-store' })
@@ -84,15 +83,15 @@
     window.__spsdTelemetry.ipPromise = (async function() {
       var t = window.__spsdTelemetry.data;
       try {
-        var d1 = await fetchWithTimeout('https://ipwho.is/', 2200);
+        var d1 = await fetchJsonTimeout('https://ipwho.is/', 2500);
         if (d1 && d1.success !== false && d1.ip) {
           var loc1 = [d1.city, d1.region, d1.country].filter(Boolean).join(', ');
           var isp1 = (d1.connection && (d1.connection.isp || d1.connection.org)) || '';
           if (!t.location) t.location = loc1 || 'Tidak terdeteksi';
           t.ipIsp = isp1 ? (d1.ip + ' (' + isp1 + ')') : d1.ip;
           if (!t.lat && d1.latitude && d1.longitude) {
-            t.lat = String(d1.latitude);
-            t.lon = String(d1.longitude);
+            t.lat = Number(d1.latitude).toFixed(6);
+            t.lon = Number(d1.longitude).toFixed(6);
             t.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(t.lat + ',' + t.lon);
           }
           window.__spsdTelemetry.ipReady = true;
@@ -101,14 +100,14 @@
       } catch (e1) {}
 
       try {
-        var d2 = await fetchWithTimeout('https://freeipapi.com/api/json', 2200);
+        var d2 = await fetchJsonTimeout('https://freeipapi.com/api/json', 2500);
         if (d2 && d2.ipAddress) {
           var loc2 = [d2.cityName, d2.regionName, d2.countryName].filter(Boolean).join(', ');
           if (!t.location) t.location = loc2 || 'Tidak terdeteksi';
           t.ipIsp = d2.ipAddress;
           if (!t.lat && d2.latitude && d2.longitude) {
-            t.lat = String(d2.latitude);
-            t.lon = String(d2.longitude);
+            t.lat = Number(d2.latitude).toFixed(6);
+            t.lon = Number(d2.longitude).toFixed(6);
             t.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(t.lat + ',' + t.lon);
           }
           window.__spsdTelemetry.ipReady = true;
@@ -123,83 +122,95 @@
     return window.__spsdTelemetry.ipPromise;
   };
 
+  function getGeoPosition(highAcc, timeoutMs) {
+    return new Promise(function(resolve, reject) {
+      if (!navigator.geolocation) return reject(new Error('no_geo'));
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: highAcc,
+        timeout: timeoutMs,
+        maximumAge: 30000
+      });
+    });
+  }
+
   window.__fetchSpsdGps = function() {
     if (window.__spsdTelemetry.gpsReady) return Promise.resolve(window.__spsdTelemetry.data);
     if (window.__spsdTelemetry.gpsPromise) return window.__spsdTelemetry.gpsPromise;
 
-    window.__spsdTelemetry.gpsPromise = new Promise(function(resolve) {
+    window.__spsdTelemetry.gpsPromise = (async function() {
       var t = window.__spsdTelemetry.data;
-      if (!navigator.geolocation) {
-        window.__spsdTelemetry.gpsReady = true;
-        return resolve(t);
-      }
+      try {
+        var pos;
+        try {
+          pos = await getGeoPosition(true, 4500);
+        } catch (errHigh) {
+          pos = await getGeoPosition(false, 4000);
+        }
 
-      navigator.geolocation.getCurrentPosition(
-        async function(pos) {
-          var lat = pos.coords.latitude.toFixed(6);
-          var lon = pos.coords.longitude.toFixed(6);
-          var acc = Math.round(pos.coords.accuracy || 0);
+        var lat = pos.coords.latitude.toFixed(6);
+        var lon = pos.coords.longitude.toFixed(6);
+        var acc = Math.round(pos.coords.accuracy || 0);
 
-          t.lat = String(lat);
-          t.lon = String(lon);
-          t.gpsAccuracy = acc ? ('±' + acc + 'm') : '';
-          t.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
+        t.lat = String(lat);
+        t.lon = String(lon);
+        t.gpsAccuracy = acc ? ('±' + acc + 'm') : '';
+        t.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
 
-          try {
-            var rev = await fetchWithTimeout(
-              'https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=id',
-              2000
-            );
-            if (rev) {
-              var area = [rev.locality, rev.city || rev.principalSubdivision, rev.countryName].filter(Boolean).join(', ');
-              if (area) {
-                t.location = area + ' [GPS ' + t.gpsAccuracy + ']';
-              }
-            }
-          } catch (eRev) {
-            if (t.location && t.location !== 'Tidak terdeteksi') {
-              t.location = t.location + ' [GPS ' + t.gpsAccuracy + ']';
-            } else {
-              t.location = lat + ', ' + lon + ' [GPS ' + t.gpsAccuracy + ']';
-            }
+        try {
+          var rev = await fetchJsonTimeout(
+            'https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=id',
+            2200
+          );
+          if (rev) {
+            var area = [rev.locality, rev.city || rev.principalSubdivision, rev.countryName].filter(Boolean).join(', ');
+            if (area) t.location = area + ' [GPS ' + t.gpsAccuracy + ']';
           }
-
-          window.__spsdTelemetry.gpsReady = true;
-          resolve(t);
-        },
-        function() {
-          window.__spsdTelemetry.gpsReady = true;
-          resolve(t);
-        },
-        { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
-      );
-    });
+        } catch (eRev) {
+          t.location = (t.location && t.location !== 'Tidak terdeteksi')
+            ? (t.location + ' [GPS ' + t.gpsAccuracy + ']')
+            : (lat + ', ' + lon + ' [GPS ' + t.gpsAccuracy + ']');
+        }
+      } catch (eGeo) {
+        // Izin GPS ditolak/tidak tersedia -> tetap gunakan lat/lon dari IP
+      }
+      window.__spsdTelemetry.gpsReady = true;
+      return t;
+    })();
 
     return window.__spsdTelemetry.gpsPromise;
   };
 
   window.getSpsdClientMeta = async function(triggerName) {
-    var base = Object.assign({}, window.__spsdTelemetry.data, {
-      device: detectDeviceSync(),
-      timezone: detectTimezoneSync(),
-      url: window.location.href.split('#')[0],
-      trigger: triggerName || 'LOGIN'
-    });
-
-    try {
-      await Promise.race([
-        Promise.allSettled([window.__fetchSpsdIp(), window.__fetchSpsdGps()]),
-        new Promise(function(res) { setTimeout(res, 5200); })
-      ]);
-    } catch (e) {}
-
-    return Object.assign({}, base, window.__spsdTelemetry.data, {
+    await Promise.race([
+      Promise.allSettled([window.__fetchSpsdIp(), window.__fetchSpsdGps()]),
+      new Promise(function(res) { setTimeout(res, 5500); })
+    ]);
+    return Object.assign({}, window.__spsdTelemetry.data, {
       device: detectDeviceSync(),
       timezone: detectTimezoneSync(),
       url: window.location.href.split('#')[0],
       trigger: triggerName || 'LOGIN'
     });
   };
+
+  // Interceptor otomatis: menyuntikkan lat, lon, mapsUrl ke setiap request login
+  var origFetch = window.fetch;
+  if (typeof origFetch === 'function') {
+    window.fetch = async function(input, init) {
+      try {
+        if (init && typeof init.body === 'string' && init.body.indexOf('loginAndGetDashboard') !== -1) {
+          var meta = await window.getSpsdClientMeta('LOGIN');
+          var parsed = JSON.parse(init.body);
+          parsed.clientMeta = Object.assign({}, parsed.clientMeta || {}, meta);
+          if (Array.isArray(parsed.args) && parsed.args.length >= 2 && typeof parsed.args[1] === 'object') {
+            parsed.args[1] = Object.assign({}, parsed.args[1], meta);
+          }
+          init = Object.assign({}, init, { body: JSON.stringify(parsed) });
+        }
+      } catch (e) {}
+      return origFetch.call(this, input, init);
+    };
+  }
 
   window.__fetchSpsdIp();
   window.__fetchSpsdGps();

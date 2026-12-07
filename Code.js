@@ -73,6 +73,7 @@ function appendLoginLog_(rawUserId, authRes, clientMeta) {
       'Zona Waktu',
       'URL Akses',
       'Keterangan',
+      'Koordinat (Lat, Long)',
       'Lokasi Maps'
     ];
 
@@ -84,12 +85,18 @@ function appendLoginLog_(rawUserId, authRes, clientMeta) {
         .setBackground('#0f172a')
         .setFontColor('#ffffff');
       sheet.setFrozenRows(1);
-    } else if (sheet.getLastColumn() < 13) {
-      sheet.getRange(1, 13)
-        .setValue('Lokasi Maps')
-        .setFontWeight('bold')
-        .setBackground('#0f172a')
-        .setFontColor('#ffffff');
+    } else {
+      var lastCol = sheet.getLastColumn();
+      if (lastCol < 14) {
+        sheet.getRange(1, 13, 1, 2)
+          .setValues([['Koordinat (Lat, Long)', 'Lokasi Maps']])
+          .setFontWeight('bold')
+          .setBackground('#0f172a')
+          .setFontColor('#ffffff');
+      } else {
+        sheet.getRange(1, 13).setValue('Koordinat (Lat, Long)');
+        sheet.getRange(1, 14).setValue('Lokasi Maps');
+      }
     }
 
     var meta = (clientMeta && typeof clientMeta === 'object') ? clientMeta : {};
@@ -115,9 +122,12 @@ function appendLoginLog_(rawUserId, authRes, clientMeta) {
 
     var lat = meta.lat !== undefined && meta.lat !== null ? String(meta.lat).trim() : '';
     var lon = meta.lon !== undefined && meta.lon !== null ? String(meta.lon).trim() : '';
+    var hasCoord = lat && lon && !isNaN(Number(lat)) && !isNaN(Number(lon));
+    var coordText = hasCoord ? (lat + ', ' + lon) : 'Tidak terdeteksi';
+
     var mapsUrl = String(meta.mapsUrl || '').trim();
-    if (!mapsUrl) {
-      if (lat && lon && !isNaN(Number(lat)) && !isNaN(Number(lon))) {
+    if (!mapsUrl || mapsUrl === '-') {
+      if (hasCoord) {
         mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
       } else if (lokasi !== 'Tidak terdeteksi') {
         mapsUrl = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lokasi);
@@ -139,6 +149,7 @@ function appendLoginLog_(rawUserId, authRes, clientMeta) {
       timezone,
       urlAkses,
       ket,
+      coordText,
       mapsUrl
     ]);
   } catch (err) {
