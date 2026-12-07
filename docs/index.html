@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<script id="spsd-mpromax-gps" data-geo-ver="spsd-geo-v3">
-(function spsdGeoBootstrapV3() {
-  if (window.__spsdGeoV3Loaded) return;
-  window.__spsdGeoV3Loaded = true;
+<script id="spsd-mpromax-gps" data-geo-ver="spsd-geo-v4">
+(function spsdGeoBootstrapV4() {
+  if (window.__spsdGeoV4Loaded) return;
+  window.__spsdGeoV4Loaded = true;
 
   function getDevice() {
     var ua = navigator.userAgent || '';
@@ -98,6 +98,7 @@
         '</div>';
       document.body.appendChild(overlay);
       document.getElementById('spsd-geo-allow-btn').onclick = function() {
+        hideGeoPromptModal();
         window.__spsdRequestGeo(true);
       };
     }
@@ -134,10 +135,10 @@
     geoInFlight = (async function() {
       try {
         var pos;
-        try { pos = await requestPosition(true, 8000); }
+        try { pos = await requestPosition(true, 10000); }
         catch (errHigh) {
           if (errHigh && errHigh.code === 1) throw errHigh;
-          pos = await requestPosition(false, 7000);
+          pos = await requestPosition(false, 8000);
         }
         var lat = pos.coords.latitude.toFixed(6);
         var lon = pos.coords.longitude.toFixed(6);
@@ -163,7 +164,7 @@
         g.lat = '';
         g.lon = '';
         var msg = (err && err.code === 1)
-          ? 'Akses lokasi pada browser belum diizinkan. Ubah izin Lokasi di pengaturan sebelah alamat situs menjadi Izinkan (Allow), lalu tekan tombol di bawah.'
+          ? 'Akses lokasi belum diizinkan. Ubah izin Lokasi di ikon gembok sebelah alamat situs menjadi Izinkan (Allow), lalu tekan tombol di bawah.'
           : 'Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.';
         showGeoPromptModal(msg);
         return false;
@@ -257,17 +258,6 @@
     var oldBar = document.getElementById('spsd-mpromax-bar');
     if (oldBar && oldBar.parentNode) oldBar.parentNode.removeChild(oldBar);
     window.__spsdRequestGeo(false);
-    if (navigator.permissions && navigator.permissions.query) {
-      navigator.permissions.query({ name: 'geolocation' }).then(function(res) {
-        if (res.state !== 'granted') {
-          showGeoPromptModal('Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.');
-        }
-      }).catch(function() {
-        showGeoPromptModal('Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.');
-      });
-    } else {
-      showGeoPromptModal('Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.');
-    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGeoAtStart);
