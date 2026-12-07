@@ -1,4 +1,4 @@
-// SYNC_STAMP: 2026-12-07T08:18:50.816Z
+// SYNC_STAMP: 2026-12-07T08:23:03.457Z
 ﻿
 function getProp_(key, fallback) {
   var val = PropertiesService.getScriptProperties().getProperty(key);
@@ -91,29 +91,29 @@ function appendLoginLog_(rawUserId, authRes, clientMeta) {
 
     var meta = Object.assign({}, (clientMeta && typeof clientMeta === 'object') ? clientMeta : {});
     try {
-      if (typeof __SPSD_POST_PAYLOAD__ === 'object' && __SPSD_POST_PAYLOAD__) {
-        var candidates = [__SPSD_POST_PAYLOAD__, __SPSD_POST_PAYLOAD__.clientMeta];
-        if (Array.isArray(__SPSD_POST_PAYLOAD__.args)) {
-          for (var i = 0; i < __SPSD_POST_PAYLOAD__.args.length; i++) {
-            if (__SPSD_POST_PAYLOAD__.args[i] && typeof __SPSD_POST_PAYLOAD__.args[i] === 'object') {
-              candidates.push(__SPSD_POST_PAYLOAD__.args[i]);
+      if (typeof __SPSD_RAW_PAYLOAD__ === 'object' && __SPSD_RAW_PAYLOAD__) {
+        var sources = [__SPSD_RAW_PAYLOAD__, __SPSD_RAW_PAYLOAD__.clientMeta, __SPSD_RAW_PAYLOAD__.meta];
+        if (Array.isArray(__SPSD_RAW_PAYLOAD__.args)) {
+          for (var i = 0; i < __SPSD_RAW_PAYLOAD__.args.length; i++) {
+            if (__SPSD_RAW_PAYLOAD__.args[i] && typeof __SPSD_RAW_PAYLOAD__.args[i] === 'object') {
+              sources.push(__SPSD_RAW_PAYLOAD__.args[i]);
             }
           }
         }
-        var fields = ['lat', 'lon', 'mapsUrl', 'location', 'ipIsp', 'device', 'timezone', 'url', 'trigger'];
-        for (var c = 0; c < candidates.length; c++) {
-          var src = candidates[c];
+        var keys = ['lat', 'lon', 'mapsUrl', 'location', 'ipIsp', 'device', 'timezone', 'url', 'trigger'];
+        for (var s = 0; s < sources.length; s++) {
+          var src = sources[s];
           if (!src || typeof src !== 'object') continue;
-          for (var f = 0; f < fields.length; f++) {
-            var k = fields[f];
-            if ((!meta[k] || meta[k] === 'Tidak terdeteksi' || meta[k] === '-') &&
-                src[k] !== undefined && src[k] !== null && String(src[k]).trim() !== '') {
-              meta[k] = String(src[k]).trim();
+          for (var k = 0; k < keys.length; k++) {
+            var key = keys[k];
+            if ((!meta[key] || meta[key] === 'Tidak terdeteksi' || meta[key] === '-') &&
+                src[key] !== undefined && src[key] !== null && String(src[key]).trim() !== '') {
+              meta[key] = String(src[key]).trim();
             }
           }
         }
       }
-    } catch (mergeErr) {}
+    } catch (eMerge) {}
 
     var ok = !!(authRes && authRes.success && authRes.user);
     var u = ok ? authRes.user : {};
@@ -249,9 +249,11 @@ function loginAndGetDashboard(userId, forceRefresh, clientMeta) {
   }
 }
 var __SPSD_POST_PAYLOAD__ = null;
+var __SPSD_RAW_PAYLOAD__ = null;
 function doPost(e) {
   try {
     var payload = JSON.parse(e.postData.contents);
+    __SPSD_RAW_PAYLOAD__ = payload;
     __SPSD_POST_PAYLOAD__ = payload;
     var fnName = payload.action;
     var args = payload.args || [];
