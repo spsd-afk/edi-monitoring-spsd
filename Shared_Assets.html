@@ -145,6 +145,60 @@
 </style>
 
 <script>
+
+  // Pengumpul metadata perangkat & lokasi akses untuk Log_Login
+  var __ediClientMeta = {
+    location: 'Memuat lokasi...',
+    ipIsp: '-',
+    device: '-',
+    timezone: '-',
+    url: window.location.origin + window.location.pathname
+  };
+  (function initClientMetaTracker() {
+    try {
+      var ua = navigator.userAgent || '';
+      var os = /Windows/i.test(ua) ? 'Windows'
+        : /Android/i.test(ua) ? 'Android'
+        : /iPhone|iPad|iPod/i.test(ua) ? 'iOS'
+        : /Mac OS X/i.test(ua) ? 'macOS'
+        : /Linux/i.test(ua) ? 'Linux' : 'Perangkat Lain';
+      var browser = /Edg\//i.test(ua) ? 'Edge'
+        : /Chrome\//i.test(ua) && !/Edg\//i.test(ua) ? 'Chrome'
+        : /Firefox\//i.test(ua) ? 'Firefox'
+        : /Safari\//i.test(ua) && !/Chrome\//i.test(ua) ? 'Safari' : 'Browser Lain';
+      var screenInfo = (window.screen && window.screen.width) ? (' (' + window.screen.width + 'x' + window.screen.height + ')') : '';
+      __ediClientMeta.device = os + ' - ' + browser + screenInfo;
+      __ediClientMeta.timezone = (Intl && Intl.DateTimeFormat) ? (Intl.DateTimeFormat().resolvedOptions().timeZone || '-') : '-';
+    } catch (e) {}
+
+    fetch('https://ipwho.is/')
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (d && d.success) {
+          var locParts = [d.city, d.region, d.country].filter(Boolean);
+          __ediClientMeta.location = locParts.length ? locParts.join(', ') : 'Tidak diketahui';
+          var ispName = (d.connection && d.connection.isp) ? (' (' + d.connection.isp + ')') : '';
+          __ediClientMeta.ipIsp = (d.ip || '-') + ispName;
+        } else {
+          __ediClientMeta.location = 'Tidak terdeteksi';
+        }
+      })
+      .catch(function() {
+        __ediClientMeta.location = 'Tidak terdeteksi';
+      });
+  })();
+
+  function getEdiClientMeta_(triggerType) {
+    return {
+      trigger: triggerType || 'LOGIN',
+      location: __ediClientMeta.location,
+      ipIsp: __ediClientMeta.ipIsp,
+      device: __ediClientMeta.device,
+      timezone: __ediClientMeta.timezone,
+      url: window.location.origin + window.location.pathname
+    };
+  }
+
   var activeUser = null;
   var allRecords = [];
   var filteredRecords = [];
@@ -257,7 +311,7 @@
             .withFailureHandler(function() {
               document.getElementById('badgeLive').textContent = prevBadgeText;
             })
-            .loginAndGetDashboard(userId, false);
+            .loginAndGetDashboard(userId, false, getEdiClientMeta_('LOGIN'));
           return;
         }
       } catch (parseErr) {}
@@ -284,7 +338,7 @@
         errBox.textContent = 'Terjadi gangguan koneksi: ' + err.message;
         errBox.classList.remove('hidden');
       })
-      .loginAndGetDashboard(userId, false);
+      .loginAndGetDashboard(userId, false, getEdiClientMeta_('LOGIN'));
   }
 
   function renderRoleDashboard(res) {
@@ -1273,7 +1327,7 @@
       .withFailureHandler(function() {
         document.getElementById('badgeLive').textContent = prevText;
       })
-      .loginAndGetDashboard(activeUser.userId, true);
+      .loginAndGetDashboard(activeUser.userId, true, getEdiClientMeta_('REFRESH'));
   }
 
   function logoutPortal() {

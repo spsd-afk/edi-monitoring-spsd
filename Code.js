@@ -54,7 +54,76 @@ function getSheetByGidOrName_(ss, targetGid, targetName) {
   return null;
 }
 
-function loginAndGetDashboard(userId, forceRefresh) {
+
+function appendLoginLog_(cleanId, authResult, clientMeta) {
+  try {
+    var meta = (clientMeta && typeof clientMeta === 'object') ? clientMeta : {};
+    var trigger = String(meta.trigger || 'LOGIN').toUpperCase();
+    // Hindari spam log saat tab browser hanya di-refresh otomatis (kecuali login eksplisit / gagal)
+    if (trigger === 'AUTO_RESUME' && authResult && authResult.success) return;
+
+    var ssId = getProp_('USER_SPREADSHEET_ID', '') || getProp_('DATA_SPREADSHEET_ID', '');
+    if (!ssId) return;
+
+    var ss = SpreadsheetApp.openById(ssId);
+    var sheetName = 'Log_Login';
+    var sheet = ss.getSheetByName(sheetName);
+    if (!sheet) {
+      sheet = ss.insertSheet(sheetName);
+      var headers = [
+        'Waktu (WIB)',
+        'Status',
+        'Aktivitas',
+        'User ID',
+        'Nama / Perusahaan',
+        'Role',
+        'Lokasi (Kota, Provinsi, Negara)',
+        'Alamat IP & ISP',
+        'Perangkat & Browser',
+        'Zona Waktu',
+        'URL Akses',
+        'Keterangan'
+      ];
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      sheet.getRange(1, 1, 1, headers.length)
+        .setFontWeight('bold')
+        .setBackground('#0f172a')
+        .setFontColor('#ffffff');
+      sheet.setFrozenRows(1);
+    }
+
+    var waktuWib = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+    var isOk = !!(authResult && authResult.success && authResult.user);
+    var statusLabel = isOk ? 'BERHASIL' : 'GAGAL';
+    var u = isOk ? authResult.user : {};
+
+    var lokasi = String(meta.location || 'Tidak terdeteksi').slice(0, 120);
+    var ipIsp = String(meta.ipIsp || 'Tidak terdeteksi').slice(0, 120);
+    var device = String(meta.device || 'Tidak terdeteksi').slice(0, 120);
+    var tz = String(meta.timezone || '-').slice(0, 60);
+    var pageUrl = String(meta.url || '-').slice(0, 200);
+    var ket = isOk ? 'Akses dashboard diizinkan' : String((authResult && authResult.message) || 'Login ditolak').slice(0, 150);
+
+    sheet.appendRow([
+      waktuWib,
+      statusLabel,
+      trigger,
+      String(u.userId || cleanId || '-'),
+      String(u.displayName || '-'),
+      String(u.role || '-'),
+      lokasi,
+      ipIsp,
+      device,
+      tz,
+      pageUrl,
+      ket
+    ]);
+  } catch (err) {
+    console.error('Gagal menulis Log_Login:', err);
+  }
+}
+
+function loginAndGetDashboard(userId, forceRefresh, clientMeta) {
   try {
     var cleanId = String(userId || '').trim();
     if (!cleanId) {
@@ -76,6 +145,7 @@ function loginAndGetDashboard(userId, forceRefresh) {
 
     // 1. Deteksi otomatis role user (User_N -> User_G -> User_R -> User_C -> User_V)
     var authResult = authenticateUnifiedUser_(cleanId, !!forceRefresh);
+  appendLoginLog_(cleanId, authResult, clientMeta);
     if (!authResult.success) {
       return authResult;
     }
