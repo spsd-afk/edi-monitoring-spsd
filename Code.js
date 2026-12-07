@@ -108,9 +108,9 @@ function appendLoginLog_(rawUserId, authRes, clientMeta) {
     var urlAkses = String(meta.url || '').trim() || 'https://spsd-afk.github.io/edi-monitoring-spsd/';
     var ket = ok ? 'Akses dashboard diizinkan' : String((authRes && authRes.message) || 'Login ditolak');
 
-    var lat = meta.lat !== undefined && meta.lat !== null ? String(meta.lat).trim() : '';
-    var lon = meta.lon !== undefined && meta.lon !== null ? String(meta.lon).trim() : '';
-    var hasCoord = lat !== '' && lon !== '' && !isNaN(Number(lat)) && !isNaN(Number(lon));
+    var lat = (meta.lat !== undefined && meta.lat !== null) ? String(meta.lat).trim() : '';
+    var lon = (meta.lon !== undefined && meta.lon !== null) ? String(meta.lon).trim() : '';
+    var hasCoord = (lat !== '' && lon !== '' && !isNaN(Number(lat)) && !isNaN(Number(lon)));
     var coordText = hasCoord ? (lat + ', ' + lon) : 'Tidak terdeteksi';
 
     var mapsUrl = String(meta.mapsUrl || '').trim();
