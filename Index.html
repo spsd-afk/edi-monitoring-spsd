@@ -23,6 +23,7 @@
 
 
 
+
 <script id="spsd-gps-telemetry">
 (function() {
   function getDevice() {
@@ -47,16 +48,9 @@
   }
 
   window.__spsdGeo = {
-    location: '', ipIsp: '', lat: '', lon: '', mapsUrl: '', source: '',
+    location: '', ipIsp: '', lat: '', lon: '', mapsUrl: '',
     device: getDevice(), timezone: getTz(), url: window.location.href.split('#')[0]
   };
-
-  function updateBadge(text, color) {
-    var el = document.getElementById('spsd-gps-badge');
-    if (!el) return;
-    el.textContent = text;
-    el.style.color = color || '#94a3b8';
-  }
 
   function fetchJson(url, ms) {
     return new Promise(function(resolve, reject) {
@@ -70,9 +64,8 @@
 
   var ipTask = (async function() {
     var g = window.__spsdGeo;
-    // Sumber IP 1: ipwho.is
     try {
-      var d1 = await fetchJson('https://ipwho.is/', 3000);
+      var d1 = await fetchJson('https://ipwho.is/', 2500);
       if (d1 && d1.success !== false && d1.ip) {
         if (!g.location) g.location = [d1.city, d1.region, d1.country].filter(Boolean).join(', ');
         var isp1 = (d1.connection && (d1.connection.isp || d1.connection.org)) || '';
@@ -81,70 +74,47 @@
           g.lat = Number(d1.latitude).toFixed(6);
           g.lon = Number(d1.longitude).toFixed(6);
           g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(g.lat + ',' + g.lon);
-          if (!g.source) g.source = 'IP';
         }
         return;
       }
     } catch (e1) {}
-
-    // Sumber IP 2: ipapi.co
     try {
-      var d2 = await fetchJson('https://ipapi.co/json/', 3000);
-      if (d2 && d2.ip) {
-        if (!g.location) g.location = [d2.city, d2.region, d2.country_name].filter(Boolean).join(', ');
-        g.ipIsp = d2.org ? (d2.ip + ' (' + d2.org + ')') : d2.ip;
+      var d2 = await fetchJson('https://freeipapi.com/api/json', 2500);
+      if (d2 && d2.ipAddress) {
+        if (!g.location) g.location = [d2.cityName, d2.regionName, d2.countryName].filter(Boolean).join(', ');
+        g.ipIsp = d2.ipAddress;
         if (!g.lat && d2.latitude && d2.longitude) {
           g.lat = Number(d2.latitude).toFixed(6);
           g.lon = Number(d2.longitude).toFixed(6);
           g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(g.lat + ',' + g.lon);
-          if (!g.source) g.source = 'IP';
         }
-        return;
       }
     } catch (e2) {}
-
-    // Sumber IP 3: freeipapi.com
-    try {
-      var d3 = await fetchJson('https://freeipapi.com/api/json', 3000);
-      if (d3 && d3.ipAddress) {
-        if (!g.location) g.location = [d3.cityName, d3.regionName, d3.countryName].filter(Boolean).join(', ');
-        g.ipIsp = d3.ipAddress;
-        if (!g.lat && d3.latitude && d3.longitude) {
-          g.lat = Number(d3.latitude).toFixed(6);
-          g.lon = Number(d3.longitude).toFixed(6);
-          g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(g.lat + ',' + g.lon);
-          if (!g.source) g.source = 'IP';
-        }
-      }
-    } catch (e3) {}
   })();
 
   function reqGps(highAcc, ms) {
     return new Promise(function(resolve, reject) {
-      if (!navigator.geolocation) return reject(new Error('unsupported'));
+      if (!navigator.geolocation) return reject(new Error('no_geo'));
       navigator.geolocation.getCurrentPosition(resolve, reject, {
         enableHighAccuracy: highAcc, timeout: ms, maximumAge: 60000
       });
     });
   }
 
-  window.__triggerSpsdGps = async function() {
+  var gpsTask = (async function() {
     var g = window.__spsdGeo;
-    updateBadge('Mendeteksi titik GPS...', '#38bdf8');
     try {
       var pos;
-      try { pos = await reqGps(true, 5000); }
-      catch (e) { pos = await reqGps(false, 4500); }
+      try { pos = await reqGps(true, 4500); }
+      catch (e) { pos = await reqGps(false, 4000); }
       var lat = pos.coords.latitude.toFixed(6);
       var lon = pos.coords.longitude.toFixed(6);
       var acc = Math.round(pos.coords.accuracy || 0);
       g.lat = String(lat);
       g.lon = String(lon);
-      g.source = 'GPS';
       g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
-      updateBadge('GPS Aktif: ' + lat + ', ' + lon + ' (±' + acc + 'm)', '#4ade80');
       try {
-        var rev = await fetchJson('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=id', 2200);
+        var rev = await fetchJson('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=id', 2000);
         if (rev) {
           var area = [rev.locality, rev.city || rev.principalSubdivision, rev.countryName].filter(Boolean).join(', ');
           if (area) g.location = area + ' [GPS ±' + acc + 'm]';
@@ -152,22 +122,13 @@
       } catch (eRev) {
         g.location = (g.location ? g.location + ' ' : '') + '[GPS ±' + acc + 'm]';
       }
-    } catch (eGeo) {
-      await ipTask;
-      if (g.lat && g.lon) {
-        updateBadge('GPS Diblokir Browser - Pakai Titik IP: ' + g.lat + ', ' + g.lon, '#fbbf24');
-      } else {
-        updateBadge('Lokasi GPS Diblokir Browser (Klik ikon gembok URL untuk Izinkan)', '#f87171');
-      }
-    }
-  };
-
-  var gpsTask = window.__triggerSpsdGps();
+    } catch (eGeo) {}
+  })();
 
   window.getSpsdClientMeta = async function(triggerName) {
     await Promise.race([
       Promise.allSettled([ipTask, gpsTask]),
-      new Promise(function(r) { setTimeout(r, 5500); })
+      new Promise(function(r) { setTimeout(r, 4000); })
     ]);
     return Object.assign({}, window.__spsdGeo, {
       device: getDevice(),
@@ -177,50 +138,37 @@
     });
   };
 
-  // Intersep SEMUA fetch POST ke script.google.com (apa pun nama action-nya)
+  // Sisipkan koordinat secara aman tanpa mengubah header/tipe request asli
   var origFetch = window.fetch;
   if (typeof origFetch === 'function') {
-    window.fetch = async function(input, init) {
-      try {
-        var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
-        if (urlStr.indexOf('script.google.com') !== -1 && init && typeof init.body === 'string') {
-          var meta = await window.getSpsdClientMeta('LOGIN');
+    window.fetch = function(input, init) {
+      var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+      if (urlStr.indexOf('script.google.com') !== -1 && init && typeof init.body === 'string') {
+        try {
           var bodyObj = JSON.parse(init.body);
-          Object.assign(bodyObj, {
-            lat: meta.lat,
-            lon: meta.lon,
-            mapsUrl: meta.mapsUrl,
-            location: meta.location || bodyObj.location,
-            ipIsp: meta.ipIsp || bodyObj.ipIsp
-          });
-          bodyObj.clientMeta = Object.assign({}, bodyObj.clientMeta || {}, meta);
-          if (Array.isArray(bodyObj.args)) {
-            for (var i = 0; i < bodyObj.args.length; i++) {
-              if (bodyObj.args[i] && typeof bodyObj.args[i] === 'object') {
-                bodyObj.args[i] = Object.assign({}, bodyObj.args[i], meta);
-              }
+          var g = window.__spsdGeo;
+          if (bodyObj && typeof bodyObj === 'object') {
+            bodyObj.clientMeta = Object.assign({}, bodyObj.clientMeta || {}, {
+              location: g.location || (bodyObj.clientMeta && bodyObj.clientMeta.location) || '',
+              ipIsp: g.ipIsp || (bodyObj.clientMeta && bodyObj.clientMeta.ipIsp) || '',
+              lat: g.lat || '',
+              lon: g.lon || '',
+              mapsUrl: g.mapsUrl || '',
+              device: g.device,
+              timezone: g.timezone,
+              url: g.url
+            });
+            if (Array.isArray(bodyObj.args) && bodyObj.args.length >= 2 && typeof bodyObj.args[1] === 'object') {
+              bodyObj.args[1] = Object.assign({}, bodyObj.args[1], bodyObj.clientMeta);
             }
+            var newInit = Object.assign({}, init, { body: JSON.stringify(bodyObj) });
+            return origFetch.call(this, input, newInit);
           }
-          init = Object.assign({}, init, { body: JSON.stringify(bodyObj) });
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
       return origFetch.call(this, input, init);
     };
   }
-
-  // Tampilkan indikator status GPS kecil di halaman agar terlihat sebelum klik Masuk
-  window.addEventListener('DOMContentLoaded', function() {
-    var form = document.querySelector('form') || document.body;
-    if (form && !document.getElementById('spsd-gps-badge')) {
-      var badge = document.createElement('div');
-      badge.id = 'spsd-gps-badge';
-      badge.style.cssText = 'font-size:11px;margin-top:8px;text-align:center;color:#94a3b8;cursor:pointer;';
-      badge.title = 'Klik untuk memicu ulang deteksi lokasi GPS';
-      badge.textContent = 'Memeriksa koordinat GPS...';
-      badge.onclick = function() { window.__triggerSpsdGps(); };
-      form.appendChild(badge);
-    }
-  });
 })();
 </script>
 

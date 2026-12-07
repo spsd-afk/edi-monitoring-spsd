@@ -1,31 +1,4 @@
 
-function __mergeClientMeta_(baseMeta, payloadObj) {
-  var m = Object.assign({}, (baseMeta && typeof baseMeta === 'object') ? baseMeta : {});
-  if (payloadObj && typeof payloadObj === 'object') {
-    var sources = [payloadObj, payloadObj.clientMeta, payloadObj.meta];
-    if (Array.isArray(payloadObj.args)) {
-      for (var i = 0; i < payloadObj.args.length; i++) {
-        if (payloadObj.args[i] && typeof payloadObj.args[i] === 'object') {
-          sources.push(payloadObj.args[i]);
-          if (payloadObj.args[i].clientMeta) sources.push(payloadObj.args[i].clientMeta);
-        }
-      }
-    }
-    var keys = ['lat', 'lon', 'mapsUrl', 'location', 'ipIsp', 'device', 'timezone', 'url', 'trigger'];
-    for (var s = 0; s < sources.length; s++) {
-      var src = sources[s];
-      if (!src || typeof src !== 'object') continue;
-      for (var k = 0; k < keys.length; k++) {
-        var key = keys[k];
-        if ((!m[key] || m[key] === 'Tidak terdeteksi' || m[key] === '-') && src[key] !== undefined && src[key] !== null && String(src[key]).trim() !== '') {
-          m[key] = String(src[key]).trim();
-        }
-      }
-    }
-  }
-  return m;
-}
-
 function getProp_(key, fallback) {
   var val = PropertiesService.getScriptProperties().getProperty(key);
   return (val !== null && String(val).trim() !== '') ? String(val).trim() : (fallback || '');
@@ -115,11 +88,7 @@ function appendLoginLog_(rawUserId, authRes, clientMeta) {
       .setFontColor('#ffffff');
     sheet.setFrozenRows(1);
 
-    var rawBodyMeta = {};
-    try {
-      if (typeof __LAST_POST_BODY__ === 'object' && __LAST_POST_BODY__) rawBodyMeta = __LAST_POST_BODY__;
-    } catch (eMeta) {}
-    var meta = __mergeClientMeta_(clientMeta, rawBodyMeta);
+    var meta = (clientMeta && typeof clientMeta === 'object') ? clientMeta : {};
     var ok = !!(authRes && authRes.success && authRes.user);
     var u = ok ? authRes.user : {};
     var waktu = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
