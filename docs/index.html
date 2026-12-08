@@ -1,6 +1,70 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+
+<script>
+(function() {
+  const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxHNkYEJpmOnwMZ-GOWt9hwxLPnbnqVa9KsieO60XOHGjxMBHBg3b6ooysI9L5QOxXI4g/exec";
+
+  document.addEventListener('submit', function(e) {
+    e.preventDefault();
+  }, true);
+
+  function createRunner(onSuccess, onFailure, userObj) {
+    return new Proxy({}, {
+      get(_, prop) {
+        if (prop === 'withSuccessHandler') return (fn) => createRunner(fn, onFailure, userObj);
+        if (prop === 'withFailureHandler') return (fn) => createRunner(onSuccess, fn, userObj);
+        if (prop === 'withUserObject') return (obj) => createRunner(onSuccess, onFailure, obj);
+        return (...args) => {
+          fetch(GAS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: String(prop), args: args })
+          })
+          .then(async res => {
+            const text = await res.text();
+            try {
+              return JSON.parse(text);
+            } catch (e) {
+              throw new Error('Respons server bukan JSON: ' + text.slice(0, 150));
+            }
+          })
+          .then(data => {
+            if (data && data.status === 'error') {
+              if (onFailure) onFailure(new Error(data.message), userObj);
+              else alert('Error Server: ' + data.message);
+            } else {
+              if (onSuccess) onSuccess(data ? data.result : null, userObj);
+            }
+          })
+          .catch(err => {
+            if (onFailure) onFailure(err, userObj);
+            else alert('Gagal terhubung ke server: ' + err.message);
+          });
+        };
+      }
+    });
+  }
+
+  window.google = window.google || {};
+  window.google.script = window.google.script || {};
+  window.google.script.run = createRunner(null, null, undefined);
+  window.google.script.url = window.google.script.url || {
+    getLocation: function(cb) {
+      const params = {};
+      new URLSearchParams(window.location.search).forEach((v, k) => { params[k] = v; });
+      cb({ parameter: params, parameters: params, hash: window.location.hash.replace(/^#/, '') });
+    }
+  };
+  window.google.script.history = window.google.script.history || {
+    push: function(state, params, hash) { window.history.pushState(state, '', hash ? '#' + hash : ''); },
+    replace: function(state, params, hash) { window.history.replaceState(state, '', hash ? '#' + hash : ''); },
+    setChangeHandler: function() {}
+  };
+})();
+</script>
+
 <script id="spsd-mpromax-gps" data-geo-ver="spsd-geo-v4">
 (function spsdGeoBootstrapV4() {
   if (window.__spsdGeoV4Loaded) return;
@@ -264,70 +328,6 @@
   else initGeoAtStart();
 })();
 </script>
-
-<script>
-(function() {
-  const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxHNkYEJpmOnwMZ-GOWt9hwxLPnbnqVa9KsieO60XOHGjxMBHBg3b6ooysI9L5QOxXI4g/exec";
-
-  document.addEventListener('submit', function(e) {
-    e.preventDefault();
-  }, true);
-
-  function createRunner(onSuccess, onFailure, userObj) {
-    return new Proxy({}, {
-      get(_, prop) {
-        if (prop === 'withSuccessHandler') return (fn) => createRunner(fn, onFailure, userObj);
-        if (prop === 'withFailureHandler') return (fn) => createRunner(onSuccess, fn, userObj);
-        if (prop === 'withUserObject') return (obj) => createRunner(onSuccess, onFailure, obj);
-        return (...args) => {
-          fetch(GAS_API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: String(prop), args: args })
-          })
-          .then(async res => {
-            const text = await res.text();
-            try {
-              return JSON.parse(text);
-            } catch (e) {
-              throw new Error('Respons server bukan JSON: ' + text.slice(0, 150));
-            }
-          })
-          .then(data => {
-            if (data && data.status === 'error') {
-              if (onFailure) onFailure(new Error(data.message), userObj);
-              else alert('Error Server: ' + data.message);
-            } else {
-              if (onSuccess) onSuccess(data ? data.result : null, userObj);
-            }
-          })
-          .catch(err => {
-            if (onFailure) onFailure(err, userObj);
-            else alert('Gagal terhubung ke server: ' + err.message);
-          });
-        };
-      }
-    });
-  }
-
-  window.google = window.google || {};
-  window.google.script = window.google.script || {};
-  window.google.script.run = createRunner(null, null, undefined);
-  window.google.script.url = window.google.script.url || {
-    getLocation: function(cb) {
-      const params = {};
-      new URLSearchParams(window.location.search).forEach((v, k) => { params[k] = v; });
-      cb({ parameter: params, parameters: params, hash: window.location.hash.replace(/^#/, '') });
-    }
-  };
-  window.google.script.history = window.google.script.history || {
-    push: function(state, params, hash) { window.history.pushState(state, '', hash ? '#' + hash : ''); },
-    replace: function(state, params, hash) { window.history.replaceState(state, '', hash ? '#' + hash : ''); },
-    setChangeHandler: function() {}
-  };
-})();
-</script>
-
 <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
@@ -503,7 +503,270 @@
     <section id="kpiGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5"></section>
 
     <!-- ROLE-SPECIFIC VIEWS -->
-    <div id="view-NFPM" class="role-view hidden space-y-4">
+    <script id="spsd-mpromax-gps" data-geo-ver="spsd-geo-v4">
+(function spsdGeoBootstrapV4() {
+  if (window.__spsdGeoV4Loaded) return;
+  window.__spsdGeoV4Loaded = true;
+
+  function getDevice() {
+    var ua = navigator.userAgent || '';
+    var os = /Windows NT 10\.0/i.test(ua) ? 'Windows 10/11' :
+             /Windows/i.test(ua) ? 'Windows' :
+             /Android/i.test(ua) ? 'Android' :
+             /iPhone|iPad|iPod/i.test(ua) ? 'iOS' :
+             /Mac OS X/i.test(ua) ? 'macOS' :
+             /Linux/i.test(ua) ? 'Linux' : 'OS';
+    var br = /Edg\//i.test(ua) ? 'Edge' :
+             /OPR\/|Opera/i.test(ua) ? 'Opera' :
+             /Chrome\//i.test(ua) ? 'Chrome' :
+             /Safari\//i.test(ua) ? 'Safari' :
+             /Firefox\//i.test(ua) ? 'Firefox' : 'Browser';
+    var res = (window.screen && window.screen.width) ? ' (' + window.screen.width + 'x' + window.screen.height + ')' : '';
+    return os + ' - ' + br + res;
+  }
+
+  function getTz() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta'; }
+    catch (e) { return 'Asia/Jakarta'; }
+  }
+
+  window.__spsdGeo = {
+    location: '',
+    ipIsp: '',
+    lat: '',
+    lon: '',
+    mapsUrl: '',
+    gpsReady: false,
+    device: getDevice(),
+    timezone: getTz(),
+    url: window.location.href.split('#')[0]
+  };
+
+  function fetchJson(url, ms) {
+    return new Promise(function(resolve, reject) {
+      var t = setTimeout(function() { reject(new Error('timeout')); }, ms);
+      fetch(url, { cache: 'no-store' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) { clearTimeout(t); resolve(d); })
+        .catch(function(e) { clearTimeout(t); reject(e); });
+    });
+  }
+
+  var ipTask = (async function() {
+    var g = window.__spsdGeo;
+    var apis = [
+      async function() {
+        var d = await fetchJson('https://ipwho.is/', 2500);
+        if (d && d.success !== false && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country].filter(Boolean).join(', ');
+          var isp = (d.connection && (d.connection.isp || d.connection.org)) || '';
+          if (!g.ipIsp) g.ipIsp = isp ? (d.ip + ' (' + isp + ')') : d.ip;
+          return true;
+        }
+        return false;
+      },
+      async function() {
+        var d = await fetchJson('https://ipapi.co/json/', 2500);
+        if (d && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country_name].filter(Boolean).join(', ');
+          if (!g.ipIsp) g.ipIsp = d.org ? (d.ip + ' (' + d.org + ')') : d.ip;
+          return true;
+        }
+        return false;
+      }
+    ];
+    for (var i = 0; i < apis.length; i++) {
+      try { if (await apis[i]()) break; } catch (e) {}
+    }
+  })();
+
+  function isLoginVisible() {
+    var inp = document.querySelector('input[type="text"], input:not([type])');
+    return !!(inp && inp.offsetParent !== null);
+  }
+
+  function showGeoPromptModal(reasonText) {
+    if (!document.body || !isLoginVisible()) return;
+    var overlay = document.getElementById('spsd-geo-modal');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'spsd-geo-modal';
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);backdrop-filter:blur(4px);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;';
+      overlay.innerHTML =
+        '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;max-width:390px;width:100%;padding:22px;color:#0f172a;box-shadow:0 20px 40px rgba(15,23,42,0.22);font-family:system-ui,-apple-system,sans-serif;">' +
+          '<div style="font-size:16px;font-weight:700;margin-bottom:8px;">Izinkan Akses Lokasi</div>' +
+          '<p id="spsd-geo-reason" style="font-size:13px;color:#475569;line-height:1.55;margin:0 0 16px 0;"></p>' +
+          '<button type="button" id="spsd-geo-allow-btn" style="width:100%;background:#1d4ed8;color:#ffffff;border:none;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer;">Izinkan Akses Lokasi</button>' +
+        '</div>';
+      document.body.appendChild(overlay);
+      document.getElementById('spsd-geo-allow-btn').onclick = function() {
+        hideGeoPromptModal();
+        window.__spsdRequestGeo(true);
+      };
+    }
+    var reason = document.getElementById('spsd-geo-reason');
+    if (reason) reason.textContent = reasonText;
+    overlay.style.display = 'flex';
+  }
+
+  function hideGeoPromptModal() {
+    var overlay = document.getElementById('spsd-geo-modal');
+    if (overlay) overlay.style.display = 'none';
+  }
+
+  function requestPosition(highAcc, ms) {
+    return new Promise(function(resolve, reject) {
+      if (!navigator.geolocation) return reject({ code: 0 });
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: highAcc,
+        timeout: ms,
+        maximumAge: 10000
+      });
+    });
+  }
+
+  var geoInFlight = null;
+  window.__spsdRequestGeo = function(fromButton) {
+    var g = window.__spsdGeo;
+    if (g.gpsReady && g.lat && g.lon) {
+      hideGeoPromptModal();
+      return Promise.resolve(true);
+    }
+    if (geoInFlight && !fromButton) return geoInFlight;
+
+    geoInFlight = (async function() {
+      try {
+        var pos;
+        try { pos = await requestPosition(true, 10000); }
+        catch (errHigh) {
+          if (errHigh && errHigh.code === 1) throw errHigh;
+          pos = await requestPosition(false, 8000);
+        }
+        var lat = pos.coords.latitude.toFixed(6);
+        var lon = pos.coords.longitude.toFixed(6);
+        var acc = Math.round(pos.coords.accuracy || 0);
+        g.lat = String(lat);
+        g.lon = String(lon);
+        g.gpsReady = true;
+        g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
+        hideGeoPromptModal();
+
+        try {
+          var rev = await fetchJson('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=id', 2200);
+          if (rev) {
+            var area = [rev.locality, rev.city || rev.principalSubdivision, rev.countryName].filter(Boolean).join(', ');
+            if (area) g.location = area + ' [GPS ±' + acc + 'm]';
+          }
+        } catch (eRev) {
+          g.location = (g.location ? g.location + ' ' : '') + '[GPS ±' + acc + 'm]';
+        }
+        return true;
+      } catch (err) {
+        g.gpsReady = false;
+        g.lat = '';
+        g.lon = '';
+        var msg = (err && err.code === 1)
+          ? 'Akses lokasi belum diizinkan. Ubah izin Lokasi di ikon gembok sebelah alamat situs menjadi Izinkan (Allow), lalu tekan tombol di bawah.'
+          : 'Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.';
+        showGeoPromptModal(msg);
+        return false;
+      } finally {
+        geoInFlight = null;
+      }
+    })();
+    return geoInFlight;
+  };
+
+  function patchPayloadObject(bodyObj) {
+    var g = window.__spsdGeo;
+    var patch = {
+      lat: g.lat,
+      lon: g.lon,
+      mapsUrl: g.mapsUrl,
+      device: g.device,
+      timezone: g.timezone,
+      url: g.url
+    };
+    if (g.location) patch.location = g.location;
+    if (g.ipIsp) patch.ipIsp = g.ipIsp;
+    Object.assign(bodyObj, patch);
+    bodyObj.clientMeta = Object.assign({}, bodyObj.clientMeta || {}, patch);
+    if (Array.isArray(bodyObj.args)) {
+      for (var i = 0; i < bodyObj.args.length; i++) {
+        if (bodyObj.args[i] && typeof bodyObj.args[i] === 'object') {
+          bodyObj.args[i] = Object.assign({}, bodyObj.args[i], patch);
+        }
+      }
+    }
+    return bodyObj;
+  }
+
+  var origFetch = window.fetch;
+  if (typeof origFetch === 'function') {
+    window.fetch = async function(input, init) {
+      try {
+        var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+        var rawBody = (init && typeof init.body === 'string') ? init.body : null;
+        if (!rawBody && input && typeof input === 'object' && typeof input.clone === 'function' && input.method === 'POST') {
+          try { rawBody = await input.clone().text(); } catch (eClone) {}
+        }
+        if (rawBody && (urlStr.indexOf('script.google.com') !== -1 || rawBody.indexOf('loginAndGetDashboard') !== -1)) {
+          var bodyObj = JSON.parse(rawBody);
+          if (bodyObj && (bodyObj.action === 'loginAndGetDashboard' || rawBody.indexOf('loginAndGetDashboard') !== -1)) {
+            var ok = await window.__spsdRequestGeo(true);
+            if (!ok || !window.__spsdGeo.gpsReady || !window.__spsdGeo.lat) {
+              return new Response(JSON.stringify({
+                success: false,
+                message: 'Silakan izinkan akses lokasi pada browser terlebih dahulu.'
+              }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+            }
+            await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 1500); })]);
+            patchPayloadObject(bodyObj);
+            var nextBody = JSON.stringify(bodyObj);
+            if (typeof input === 'string') {
+              init = Object.assign({}, init || {}, { body: nextBody });
+            } else {
+              input = new Request(urlStr, {
+                method: input.method || 'POST',
+                headers: input.headers,
+                body: nextBody,
+                mode: input.mode,
+                credentials: input.credentials,
+                cache: input.cache,
+                redirect: input.redirect
+              });
+              init = undefined;
+            }
+          }
+        }
+      } catch (e) {}
+      return origFetch.call(this, input, init);
+    };
+  }
+
+  var origXhrSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.send = function(body) {
+    try {
+      if (typeof body === 'string' && body.indexOf('loginAndGetDashboard') !== -1 && window.__spsdGeo && window.__spsdGeo.lat) {
+        var obj = JSON.parse(body);
+        patchPayloadObject(obj);
+        body = JSON.stringify(obj);
+      }
+    } catch (e) {}
+    return origXhrSend.call(this, body);
+  };
+
+  function initGeoAtStart() {
+    var oldBar = document.getElementById('spsd-mpromax-bar');
+    if (oldBar && oldBar.parentNode) oldBar.parentNode.removeChild(oldBar);
+    window.__spsdRequestGeo(false);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGeoAtStart);
+  else initGeoAtStart();
+})();
+</script>
+<div id="view-NFPM" class="role-view hidden space-y-4">
   <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
       <div class="flex items-center gap-2">
@@ -531,7 +794,7 @@
       </div>
       <div class="flex items-center gap-2">
         <span id="nfpmActiveFilterLabel" class="hidden text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg"></span>
-        <button type="button" id="btnResetNfpmFilter" onclick="resetRoleEntityFilter('nfpm', 'nfpmActiveFilterLabel', 'btnResetNfpmFilter')" class="hidden px-2.5 py-1 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition cursor-pointer">
+        <button type="button" id="btnResetNfpmFilter" onclick="resetNfpmAllRecapFilters()" class="hidden px-2.5 py-1 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition cursor-pointer">
           ✕ Tampilkan Semua GRFPM
         </button>
       </div>
@@ -563,11 +826,390 @@
       </table>
     </div>
   </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-sky-600"></span>
+        <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Rekapitulasi Progres per RFPM</h3>
+        <span id="nfpmRfpmCountBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-50 text-sky-700 border border-sky-200">0 RFPM</span>
+        <span class="text-[11px] text-slate-400 hidden sm:inline">· Klik baris RFPM untuk rincian per bulan & tahun</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="nfpmRfpmGrfpmSelect" onchange="onChangeNfpmRfpmGrfpmSelect(this.value)" class="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
+          <option value="">Semua GRFPM</option>
+        </select>
+        <span id="nfpmRfpmActiveFilterLabel" class="hidden text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-lg"></span>
+        <button type="button" id="btnResetNfpmRfpmFilter" onclick="resetNfpmRfpmFilter()" class="hidden px-2.5 py-1 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition cursor-pointer">
+          ✕ Tampilkan Semua RFPM
+        </button>
+      </div>
+    </div>
+    <div class="recap-table-scroll custom-scroll">
+      <table class="modern-recap-table">
+        <thead>
+          <tr>
+            <th colspan="2" class="recap-group-blank"></th>
+            <th colspan="3" class="recap-group-map">Mapping</th>
+            <th colspan="3" class="recap-group-exc">Execution</th>
+            <th colspan="3" class="recap-group-conf">Confirmation</th>
+          </tr>
+          <tr>
+            <th class="recap-sub-head" style="text-align:left; padding-left:16px;">RFPM</th>
+            <th class="recap-sub-head recap-center recap-sep-left">SPSD</th>
+            <th class="recap-sub-head recap-center recap-sep-left">MAPP</th>
+            <th class="recap-sub-head recap-center">%</th>
+            <th class="recap-sub-head recap-center">(-)</th>
+            <th class="recap-sub-head recap-center recap-sep-left">EXC</th>
+            <th class="recap-sub-head recap-center">%</th>
+            <th class="recap-sub-head recap-center">(-)</th>
+            <th class="recap-sub-head recap-center recap-sep-left">CONF</th>
+            <th class="recap-sub-head recap-center">%</th>
+            <th class="recap-sub-head recap-center">(-)</th>
+          </tr>
+        </thead>
+        <tbody id="nfpmRfpmTableBody"></tbody>
+      </table>
+    </div>
+  </div>
 </div>
 <script>
+  window.__nfpmRfpmState = {
+    selectedRfpm: '',
+    selectedPeriodKey: ''
+  };
+
   function onInitView_NFPM(user, records) {
+    window.__nfpmRfpmState = { selectedRfpm: '', selectedPeriodKey: '' };
     initRoleRecapStore('nfpm', records, 'grsmArea', 'Tanpa GRFPM', 'nfpmActiveFilterLabel', 'btnResetNfpmFilter', renderNfpmRecap);
   }
+
+  function resetNfpmAllRecapFilters() {
+    window.__nfpmRfpmState.selectedRfpm = '';
+    window.__nfpmRfpmState.selectedPeriodKey = '';
+    resetRoleEntityFilter('nfpm', 'nfpmActiveFilterLabel', 'btnResetNfpmFilter');
+  }
+
+  function getNfpmGrfpmRank(grfpmName) {
+    var m = String(grfpmName || '').match(/GRFPMs*(d+)|G(d+)/i);
+    return m ? parseInt(m[1] || m[2], 10) : 999;
+  }
+
+  function onChangeNfpmRfpmGrfpmSelect(val) {
+    var store = getOrCreateRecapStore('nfpm');
+    window.__nfpmRfpmState.selectedRfpm = '';
+    window.__nfpmRfpmState.selectedPeriodKey = '';
+    if (!val) {
+      if (store.selectedEntity) {
+        resetRoleEntityFilter('nfpm', 'nfpmActiveFilterLabel', 'btnResetNfpmFilter');
+      } else {
+        renderNfpmRecap(getRoleFilteredBase('nfpm'));
+      }
+      return;
+    }
+    if (store.selectedEntity !== val) {
+      store.selectedEntity = val;
+      store.selectedPeriodKey = '';
+      applyRoleRecapSelection('nfpm', 'nfpmActiveFilterLabel', 'btnResetNfpmFilter', '');
+    }
+  }
+
+  function applyNfpmRfpmSelection(periodLabel) {
+    var nfpmStore = getOrCreateRecapStore('nfpm');
+    var rfpmState = window.__nfpmRfpmState;
+    var badge = document.getElementById('nfpmRfpmActiveFilterLabel');
+    var btnReset = document.getElementById('btnResetNfpmRfpmFilter');
+
+    var basePool = nfpmStore.baseRecords.slice();
+    if (nfpmStore.selectedEntity) {
+      var indexed = nfpmStore.index[nfpmStore.selectedEntity];
+      if (indexed) {
+        basePool = (nfpmStore.selectedPeriodKey && indexed.byPeriod[nfpmStore.selectedPeriodKey])
+          ? indexed.byPeriod[nfpmStore.selectedPeriodKey].slice()
+          : indexed.all.slice();
+      } else {
+        basePool = [];
+      }
+    }
+
+    if (!rfpmState.selectedRfpm) {
+      if (badge) badge.classList.add('hidden');
+      if (btnReset) btnReset.classList.add('hidden');
+      allRecords = basePool;
+      applyAllFilters();
+      return;
+    }
+
+    if (badge) {
+      badge.textContent = 'Filter RFPM: ' + rfpmState.selectedRfpm + (periodLabel ? (' - ' + periodLabel) : '');
+      badge.classList.remove('hidden');
+    }
+    if (btnReset) btnReset.classList.remove('hidden');
+
+    allRecords = basePool.filter(function(r) {
+      var rName = String(r.rsmArea || 'Tanpa RFPM').trim() || 'Tanpa RFPM';
+      if (rName !== rfpmState.selectedRfpm) return false;
+      if (rfpmState.selectedPeriodKey) {
+        var ym = parseRecapYearMonth(r);
+        if (ym.key !== rfpmState.selectedPeriodKey) return false;
+      }
+      return true;
+    });
+
+    applyAllFilters();
+  }
+
+  function toggleNfpmRfpmFilter(rfpmName) {
+    var st = window.__nfpmRfpmState;
+    if (st.selectedRfpm === rfpmName) {
+      st.selectedRfpm = '';
+      st.selectedPeriodKey = '';
+      applyNfpmRfpmSelection('');
+      return;
+    }
+    st.selectedRfpm = rfpmName;
+    st.selectedPeriodKey = '';
+    applyNfpmRfpmSelection('');
+  }
+
+  function toggleNfpmRfpmMonthFilter(periodKey, periodLabel) {
+    var st = window.__nfpmRfpmState;
+    if (st.selectedPeriodKey === periodKey) {
+      st.selectedPeriodKey = '';
+      applyNfpmRfpmSelection('');
+      return;
+    }
+    st.selectedPeriodKey = periodKey;
+    applyNfpmRfpmSelection(periodLabel);
+  }
+
+  function resetNfpmRfpmFilter() {
+    window.__nfpmRfpmState.selectedRfpm = '';
+    window.__nfpmRfpmState.selectedPeriodKey = '';
+    applyNfpmRfpmSelection('');
+  }
+
+  function renderNfpmRfpmRecap(records) {
+    var tbody = document.getElementById('nfpmRfpmTableBody');
+    var countBadge = document.getElementById('nfpmRfpmCountBadge');
+    var grfpmSelect = document.getElementById('nfpmRfpmGrfpmSelect');
+    var badge = document.getElementById('nfpmRfpmActiveFilterLabel');
+    var btnReset = document.getElementById('btnResetNfpmRfpmFilter');
+    if (!tbody) return;
+
+    var nfpmStore = getOrCreateRecapStore('nfpm');
+    var rfpmState = window.__nfpmRfpmState;
+    var allBase = records || [];
+
+    if (grfpmSelect) {
+      var grfpmSet = {};
+      for (var gIdx = 0; gIdx < allBase.length; gIdx++) {
+        var gName = String(allBase[gIdx].grsmArea || 'Tanpa GRFPM').trim() || 'Tanpa GRFPM';
+        grfpmSet[gName] = true;
+      }
+      var grfpmOpts = Object.keys(grfpmSet).sort(function(a, b) {
+        var rA = getNfpmGrfpmRank(a);
+        var rB = getNfpmGrfpmRank(b);
+        if (rA !== rB) return rA - rB;
+        return a.localeCompare(b);
+      });
+      var optHtml = ['<option value="">Semua GRFPM (' + grfpmOpts.length + ')</option>'];
+      for (var oIdx = 0; oIdx < grfpmOpts.length; oIdx++) {
+        var optVal = grfpmOpts[oIdx];
+        var selAttr = (nfpmStore.selectedEntity === optVal) ? ' selected' : '';
+        optHtml.push('<option value="' + escapeAttr(optVal) + '"' + selAttr + '>' + escapeHtml(optVal) + '</option>');
+      }
+      grfpmSelect.innerHTML = optHtml.join('');
+    }
+
+    var scopedRecords = allBase;
+    if (nfpmStore.selectedEntity) {
+      scopedRecords = allBase.filter(function(r) {
+        var gName = String(r.grsmArea || 'Tanpa GRFPM').trim() || 'Tanpa GRFPM';
+        if (gName !== nfpmStore.selectedEntity) return false;
+        if (nfpmStore.selectedPeriodKey) {
+          var ym = parseRecapYearMonth(r);
+          if (ym.key !== nfpmStore.selectedPeriodKey) return false;
+        }
+        return true;
+      });
+    }
+
+    var map = {};
+    for (var i = 0; i < scopedRecords.length; i++) {
+      var r = scopedRecords[i];
+      var key = String(r.rsmArea || 'Tanpa RFPM').trim() || 'Tanpa RFPM';
+      var parentGrfpm = String(r.grsmArea || 'Tanpa GRFPM').trim() || 'Tanpa GRFPM';
+      if (!map[key]) {
+        map[key] = {
+          entity: key,
+          grsmArea: parentGrfpm,
+          total: 0,
+          mapDone: 0,
+          excDone: 0,
+          confDone: 0,
+          periodMap: {}
+        };
+      }
+      var g = map[key];
+      var m = r.stMapping === 'Selesai';
+      var e = m && r.stExecution === 'Selesai';
+      var c = e && r.stConfirmation === 'Selesai';
+
+      g.total++;
+      if (m) g.mapDone++;
+      if (e) g.excDone++;
+      if (c) g.confDone++;
+
+      var ym = parseRecapYearMonth(r);
+      if (!g.periodMap[ym.key]) {
+        g.periodMap[ym.key] = {
+          key: ym.key,
+          sortVal: ym.sortVal,
+          label: ym.label,
+          total: 0,
+          mapDone: 0,
+          excDone: 0,
+          confDone: 0
+        };
+      }
+      var pm = g.periodMap[ym.key];
+      pm.total++;
+      if (m) pm.mapDone++;
+      if (e) pm.excDone++;
+      if (c) pm.confDone++;
+    }
+
+    if (rfpmState.selectedRfpm && !map[rfpmState.selectedRfpm]) {
+      rfpmState.selectedRfpm = '';
+      rfpmState.selectedPeriodKey = '';
+      if (badge) badge.classList.add('hidden');
+      if (btnReset) btnReset.classList.add('hidden');
+    }
+
+    var list = Object.keys(map).map(function(k) { return map[k]; });
+    list.sort(function(a, b) {
+      var rankA = getNfpmGrfpmRank(a.grsmArea);
+      var rankB = getNfpmGrfpmRank(b.grsmArea);
+      if (rankA !== rankB) return rankA - rankB;
+      var cmpG = a.grsmArea.localeCompare(b.grsmArea);
+      if (cmpG !== 0) return cmpG;
+      return a.entity.localeCompare(b.entity);
+    });
+
+    if (countBadge) countBadge.textContent = list.length + ' RFPM';
+
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="11" style="padding:24px; text-align:center; color:#94a3b8;">Tidak ada data RFPM untuk ditampilkan.</td></tr>';
+      return;
+    }
+
+    var sumTotal = 0, sumMap = 0, sumExc = 0, sumConf = 0;
+    var rowsHtml = [];
+
+    for (var j = 0; j < list.length; j++) {
+      var item = list[j];
+      var isSelected = (rfpmState.selectedRfpm === item.entity);
+
+      var gapMap = Math.max(0, item.total - item.mapDone);
+      var gapExc = Math.max(0, item.mapDone - item.excDone);
+      var gapConf = Math.max(0, item.excDone - item.confDone);
+
+      sumTotal += item.total;
+      sumMap += item.mapDone;
+      sumExc += item.excDone;
+      sumConf += item.confDone;
+
+      var rowClass = isSelected ? 'recap-row recap-row-active' : 'recap-row';
+      var grfpmSubLabel = !nfpmStore.selectedEntity
+        ? '<div style="padding-left:24px; margin-top:2px; font-size:10.5px; font-weight:500; color:#64748b;">' + escapeHtml(item.grsmArea) + '</div>'
+        : '';
+
+      rowsHtml.push(
+        '<tr onclick="toggleNfpmRfpmFilter('' + escapeAttr(item.entity) + '')" class="' + rowClass + '">' +
+          '<td style="padding-left:16px; font-weight:600; color:#0f172a;">' +
+            '<div style="display:flex; align-items:center;">' +
+              '<span style="display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:4px; margin-right:8px; font-size:9px; flex-shrink:0; background:' + (isSelected ? '#e0f2fe' : '#f0f9ff') + '; color:' + (isSelected ? '#0369a1' : '#0284c7') + '; border:1px solid ' + (isSelected ? '#bae6fd' : '#e0f2fe') + ';">' +
+                (isSelected ? '▼' : '▶') +
+              '</span>' +
+              '<span>' + escapeHtml(item.entity) + '</span>' +
+            '</div>' +
+            grfpmSubLabel +
+          '</td>' +
+          '<td class="recap-center recap-sep-left" style="font-weight:700; color:#0f172a;">' + formatRecapNumIndo(item.total) + '</td>' +
+          '<td class="recap-center recap-sep-left" style="font-weight:600; color:#0f172a;">' + formatRecapNumIndo(item.mapDone) + '</td>' +
+          '<td class="recap-center">' + renderRecapPctCell(item.mapDone, item.total) + '</td>' +
+          '<td class="recap-center recap-gap">' + formatRecapNumIndo(gapMap) + '</td>' +
+          '<td class="recap-center recap-sep-left" style="font-weight:600; color:#0f172a;">' + formatRecapNumIndo(item.excDone) + '</td>' +
+          '<td class="recap-center">' + renderRecapPctCell(item.excDone, item.mapDone) + '</td>' +
+          '<td class="recap-center recap-gap">' + formatRecapNumIndo(gapExc) + '</td>' +
+          '<td class="recap-center recap-sep-left" style="font-weight:600; color:#0f172a;">' + formatRecapNumIndo(item.confDone) + '</td>' +
+          '<td class="recap-center">' + renderRecapPctCell(item.confDone, item.excDone) + '</td>' +
+          '<td class="recap-center recap-gap">' + formatRecapNumIndo(gapConf) + '</td>' +
+        '</tr>'
+      );
+
+      if (isSelected) {
+        var periods = Object.keys(item.periodMap).map(function(k) { return item.periodMap[k]; });
+        periods.sort(function(a, b) { return a.sortVal - b.sortVal; });
+
+        if (periods.length === 0) {
+          rowsHtml.push('<tr class="recap-month-row"><td colspan="11" style="padding-left:40px; color:#94a3b8;">Tidak ada rincian bulan</td></tr>');
+        } else {
+          for (var pIdx = 0; pIdx < periods.length; pIdx++) {
+            var p = periods[pIdx];
+            var pGapMap = Math.max(0, p.total - p.mapDone);
+            var pGapExc = Math.max(0, p.mapDone - p.excDone);
+            var pGapConf = Math.max(0, p.excDone - p.confDone);
+            var isMonthSelected = (rfpmState.selectedPeriodKey === p.key);
+            var mRowClass = isMonthSelected ? 'recap-month-row recap-month-row-active' : 'recap-month-row';
+
+            rowsHtml.push(
+              '<tr onclick="event.stopPropagation(); toggleNfpmRfpmMonthFilter('' + escapeAttr(p.key) + '', '' + escapeAttr(p.label) + '')" class="' + mRowClass + '">' +
+                '<td style="padding-left:40px; font-weight:600; color:#334155;">' +
+                  '<span style="display:inline-block; width:6px; height:6px; border-radius:9999px; margin-right:8px; vertical-align:middle; background:' + (isMonthSelected ? '#0284c7' : '#94a3b8') + ';"></span>' +
+                  escapeHtml(p.label) +
+                '</td>' +
+                '<td class="recap-center recap-sep-left" style="font-weight:700; color:#0f172a;">' + formatRecapNumIndo(p.total) + '</td>' +
+                '<td class="recap-center recap-sep-left" style="font-weight:600; color:#0f172a;">' + formatRecapNumIndo(p.mapDone) + '</td>' +
+                '<td class="recap-center">' + renderRecapPctCell(p.mapDone, p.total) + '</td>' +
+                '<td class="recap-center recap-gap">' + formatRecapNumIndo(pGapMap) + '</td>' +
+                '<td class="recap-center recap-sep-left" style="font-weight:600; color:#0f172a;">' + formatRecapNumIndo(p.excDone) + '</td>' +
+                '<td class="recap-center">' + renderRecapPctCell(p.excDone, p.mapDone) + '</td>' +
+                '<td class="recap-center recap-gap">' + formatRecapNumIndo(pGapExc) + '</td>' +
+                '<td class="recap-center recap-sep-left" style="font-weight:600; color:#0f172a;">' + formatRecapNumIndo(p.confDone) + '</td>' +
+                '<td class="recap-center">' + renderRecapPctCell(p.confDone, p.excDone) + '</td>' +
+                '<td class="recap-center recap-gap">' + formatRecapNumIndo(pGapConf) + '</td>' +
+              '</tr>'
+            );
+          }
+        }
+      }
+    }
+
+    var totGapMap = Math.max(0, sumTotal - sumMap);
+    var totGapExc = Math.max(0, sumMap - sumExc);
+    var totGapConf = Math.max(0, sumExc - sumConf);
+
+    rowsHtml.push(
+      '<tr class="recap-total-row">' +
+        '<td style="text-align:center;">TOTAL</td>' +
+        '<td class="recap-center recap-sep-left">' + formatRecapNumIndo(sumTotal) + '</td>' +
+        '<td class="recap-center recap-sep-left">' + formatRecapNumIndo(sumMap) + '</td>' +
+        '<td class="recap-center">' + renderRecapPctCell(sumMap, sumTotal) + '</td>' +
+        '<td class="recap-center recap-gap">' + formatRecapNumIndo(totGapMap) + '</td>' +
+        '<td class="recap-center recap-sep-left">' + formatRecapNumIndo(sumExc) + '</td>' +
+        '<td class="recap-center">' + renderRecapPctCell(sumExc, sumMap) + '</td>' +
+        '<td class="recap-center recap-gap">' + formatRecapNumIndo(totGapExc) + '</td>' +
+        '<td class="recap-center recap-sep-left">' + formatRecapNumIndo(sumConf) + '</td>' +
+        '<td class="recap-center">' + renderRecapPctCell(sumConf, sumExc) + '</td>' +
+        '<td class="recap-center recap-gap">' + formatRecapNumIndo(totGapConf) + '</td>' +
+      '</tr>'
+    );
+
+    tbody.innerHTML = rowsHtml.join('');
+  }
+
   function renderNfpmRecap(records) {
     renderModernSvgRecap({
       prefix: 'nfpm',
@@ -581,9 +1223,274 @@
       badgeId: 'nfpmActiveFilterLabel',
       btnResetId: 'btnResetNfpmFilter'
     });
+    renderNfpmRfpmRecap(records);
   }
 </script>
-    <div id="view-GRFPM" class="role-view hidden space-y-4">
+
+    <script id="spsd-mpromax-gps" data-geo-ver="spsd-geo-v4">
+(function spsdGeoBootstrapV4() {
+  if (window.__spsdGeoV4Loaded) return;
+  window.__spsdGeoV4Loaded = true;
+
+  function getDevice() {
+    var ua = navigator.userAgent || '';
+    var os = /Windows NT 10\.0/i.test(ua) ? 'Windows 10/11' :
+             /Windows/i.test(ua) ? 'Windows' :
+             /Android/i.test(ua) ? 'Android' :
+             /iPhone|iPad|iPod/i.test(ua) ? 'iOS' :
+             /Mac OS X/i.test(ua) ? 'macOS' :
+             /Linux/i.test(ua) ? 'Linux' : 'OS';
+    var br = /Edg\//i.test(ua) ? 'Edge' :
+             /OPR\/|Opera/i.test(ua) ? 'Opera' :
+             /Chrome\//i.test(ua) ? 'Chrome' :
+             /Safari\//i.test(ua) ? 'Safari' :
+             /Firefox\//i.test(ua) ? 'Firefox' : 'Browser';
+    var res = (window.screen && window.screen.width) ? ' (' + window.screen.width + 'x' + window.screen.height + ')' : '';
+    return os + ' - ' + br + res;
+  }
+
+  function getTz() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta'; }
+    catch (e) { return 'Asia/Jakarta'; }
+  }
+
+  window.__spsdGeo = {
+    location: '',
+    ipIsp: '',
+    lat: '',
+    lon: '',
+    mapsUrl: '',
+    gpsReady: false,
+    device: getDevice(),
+    timezone: getTz(),
+    url: window.location.href.split('#')[0]
+  };
+
+  function fetchJson(url, ms) {
+    return new Promise(function(resolve, reject) {
+      var t = setTimeout(function() { reject(new Error('timeout')); }, ms);
+      fetch(url, { cache: 'no-store' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) { clearTimeout(t); resolve(d); })
+        .catch(function(e) { clearTimeout(t); reject(e); });
+    });
+  }
+
+  var ipTask = (async function() {
+    var g = window.__spsdGeo;
+    var apis = [
+      async function() {
+        var d = await fetchJson('https://ipwho.is/', 2500);
+        if (d && d.success !== false && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country].filter(Boolean).join(', ');
+          var isp = (d.connection && (d.connection.isp || d.connection.org)) || '';
+          if (!g.ipIsp) g.ipIsp = isp ? (d.ip + ' (' + isp + ')') : d.ip;
+          return true;
+        }
+        return false;
+      },
+      async function() {
+        var d = await fetchJson('https://ipapi.co/json/', 2500);
+        if (d && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country_name].filter(Boolean).join(', ');
+          if (!g.ipIsp) g.ipIsp = d.org ? (d.ip + ' (' + d.org + ')') : d.ip;
+          return true;
+        }
+        return false;
+      }
+    ];
+    for (var i = 0; i < apis.length; i++) {
+      try { if (await apis[i]()) break; } catch (e) {}
+    }
+  })();
+
+  function isLoginVisible() {
+    var inp = document.querySelector('input[type="text"], input:not([type])');
+    return !!(inp && inp.offsetParent !== null);
+  }
+
+  function showGeoPromptModal(reasonText) {
+    if (!document.body || !isLoginVisible()) return;
+    var overlay = document.getElementById('spsd-geo-modal');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'spsd-geo-modal';
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);backdrop-filter:blur(4px);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;';
+      overlay.innerHTML =
+        '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;max-width:390px;width:100%;padding:22px;color:#0f172a;box-shadow:0 20px 40px rgba(15,23,42,0.22);font-family:system-ui,-apple-system,sans-serif;">' +
+          '<div style="font-size:16px;font-weight:700;margin-bottom:8px;">Izinkan Akses Lokasi</div>' +
+          '<p id="spsd-geo-reason" style="font-size:13px;color:#475569;line-height:1.55;margin:0 0 16px 0;"></p>' +
+          '<button type="button" id="spsd-geo-allow-btn" style="width:100%;background:#1d4ed8;color:#ffffff;border:none;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer;">Izinkan Akses Lokasi</button>' +
+        '</div>';
+      document.body.appendChild(overlay);
+      document.getElementById('spsd-geo-allow-btn').onclick = function() {
+        hideGeoPromptModal();
+        window.__spsdRequestGeo(true);
+      };
+    }
+    var reason = document.getElementById('spsd-geo-reason');
+    if (reason) reason.textContent = reasonText;
+    overlay.style.display = 'flex';
+  }
+
+  function hideGeoPromptModal() {
+    var overlay = document.getElementById('spsd-geo-modal');
+    if (overlay) overlay.style.display = 'none';
+  }
+
+  function requestPosition(highAcc, ms) {
+    return new Promise(function(resolve, reject) {
+      if (!navigator.geolocation) return reject({ code: 0 });
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: highAcc,
+        timeout: ms,
+        maximumAge: 10000
+      });
+    });
+  }
+
+  var geoInFlight = null;
+  window.__spsdRequestGeo = function(fromButton) {
+    var g = window.__spsdGeo;
+    if (g.gpsReady && g.lat && g.lon) {
+      hideGeoPromptModal();
+      return Promise.resolve(true);
+    }
+    if (geoInFlight && !fromButton) return geoInFlight;
+
+    geoInFlight = (async function() {
+      try {
+        var pos;
+        try { pos = await requestPosition(true, 10000); }
+        catch (errHigh) {
+          if (errHigh && errHigh.code === 1) throw errHigh;
+          pos = await requestPosition(false, 8000);
+        }
+        var lat = pos.coords.latitude.toFixed(6);
+        var lon = pos.coords.longitude.toFixed(6);
+        var acc = Math.round(pos.coords.accuracy || 0);
+        g.lat = String(lat);
+        g.lon = String(lon);
+        g.gpsReady = true;
+        g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
+        hideGeoPromptModal();
+
+        try {
+          var rev = await fetchJson('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=id', 2200);
+          if (rev) {
+            var area = [rev.locality, rev.city || rev.principalSubdivision, rev.countryName].filter(Boolean).join(', ');
+            if (area) g.location = area + ' [GPS ±' + acc + 'm]';
+          }
+        } catch (eRev) {
+          g.location = (g.location ? g.location + ' ' : '') + '[GPS ±' + acc + 'm]';
+        }
+        return true;
+      } catch (err) {
+        g.gpsReady = false;
+        g.lat = '';
+        g.lon = '';
+        var msg = (err && err.code === 1)
+          ? 'Akses lokasi belum diizinkan. Ubah izin Lokasi di ikon gembok sebelah alamat situs menjadi Izinkan (Allow), lalu tekan tombol di bawah.'
+          : 'Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.';
+        showGeoPromptModal(msg);
+        return false;
+      } finally {
+        geoInFlight = null;
+      }
+    })();
+    return geoInFlight;
+  };
+
+  function patchPayloadObject(bodyObj) {
+    var g = window.__spsdGeo;
+    var patch = {
+      lat: g.lat,
+      lon: g.lon,
+      mapsUrl: g.mapsUrl,
+      device: g.device,
+      timezone: g.timezone,
+      url: g.url
+    };
+    if (g.location) patch.location = g.location;
+    if (g.ipIsp) patch.ipIsp = g.ipIsp;
+    Object.assign(bodyObj, patch);
+    bodyObj.clientMeta = Object.assign({}, bodyObj.clientMeta || {}, patch);
+    if (Array.isArray(bodyObj.args)) {
+      for (var i = 0; i < bodyObj.args.length; i++) {
+        if (bodyObj.args[i] && typeof bodyObj.args[i] === 'object') {
+          bodyObj.args[i] = Object.assign({}, bodyObj.args[i], patch);
+        }
+      }
+    }
+    return bodyObj;
+  }
+
+  var origFetch = window.fetch;
+  if (typeof origFetch === 'function') {
+    window.fetch = async function(input, init) {
+      try {
+        var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+        var rawBody = (init && typeof init.body === 'string') ? init.body : null;
+        if (!rawBody && input && typeof input === 'object' && typeof input.clone === 'function' && input.method === 'POST') {
+          try { rawBody = await input.clone().text(); } catch (eClone) {}
+        }
+        if (rawBody && (urlStr.indexOf('script.google.com') !== -1 || rawBody.indexOf('loginAndGetDashboard') !== -1)) {
+          var bodyObj = JSON.parse(rawBody);
+          if (bodyObj && (bodyObj.action === 'loginAndGetDashboard' || rawBody.indexOf('loginAndGetDashboard') !== -1)) {
+            var ok = await window.__spsdRequestGeo(true);
+            if (!ok || !window.__spsdGeo.gpsReady || !window.__spsdGeo.lat) {
+              return new Response(JSON.stringify({
+                success: false,
+                message: 'Silakan izinkan akses lokasi pada browser terlebih dahulu.'
+              }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+            }
+            await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 1500); })]);
+            patchPayloadObject(bodyObj);
+            var nextBody = JSON.stringify(bodyObj);
+            if (typeof input === 'string') {
+              init = Object.assign({}, init || {}, { body: nextBody });
+            } else {
+              input = new Request(urlStr, {
+                method: input.method || 'POST',
+                headers: input.headers,
+                body: nextBody,
+                mode: input.mode,
+                credentials: input.credentials,
+                cache: input.cache,
+                redirect: input.redirect
+              });
+              init = undefined;
+            }
+          }
+        }
+      } catch (e) {}
+      return origFetch.call(this, input, init);
+    };
+  }
+
+  var origXhrSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.send = function(body) {
+    try {
+      if (typeof body === 'string' && body.indexOf('loginAndGetDashboard') !== -1 && window.__spsdGeo && window.__spsdGeo.lat) {
+        var obj = JSON.parse(body);
+        patchPayloadObject(obj);
+        body = JSON.stringify(obj);
+      }
+    } catch (e) {}
+    return origXhrSend.call(this, body);
+  };
+
+  function initGeoAtStart() {
+    var oldBar = document.getElementById('spsd-mpromax-bar');
+    if (oldBar && oldBar.parentNode) oldBar.parentNode.removeChild(oldBar);
+    window.__spsdRequestGeo(false);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGeoAtStart);
+  else initGeoAtStart();
+})();
+</script>
+<div id="view-GRFPM" class="role-view hidden space-y-4">
   <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
       <div class="flex items-center gap-2">
@@ -663,7 +1570,270 @@
     });
   }
 </script>
-    <div id="view-RFPM" class="role-view hidden space-y-4">
+    <script id="spsd-mpromax-gps" data-geo-ver="spsd-geo-v4">
+(function spsdGeoBootstrapV4() {
+  if (window.__spsdGeoV4Loaded) return;
+  window.__spsdGeoV4Loaded = true;
+
+  function getDevice() {
+    var ua = navigator.userAgent || '';
+    var os = /Windows NT 10\.0/i.test(ua) ? 'Windows 10/11' :
+             /Windows/i.test(ua) ? 'Windows' :
+             /Android/i.test(ua) ? 'Android' :
+             /iPhone|iPad|iPod/i.test(ua) ? 'iOS' :
+             /Mac OS X/i.test(ua) ? 'macOS' :
+             /Linux/i.test(ua) ? 'Linux' : 'OS';
+    var br = /Edg\//i.test(ua) ? 'Edge' :
+             /OPR\/|Opera/i.test(ua) ? 'Opera' :
+             /Chrome\//i.test(ua) ? 'Chrome' :
+             /Safari\//i.test(ua) ? 'Safari' :
+             /Firefox\//i.test(ua) ? 'Firefox' : 'Browser';
+    var res = (window.screen && window.screen.width) ? ' (' + window.screen.width + 'x' + window.screen.height + ')' : '';
+    return os + ' - ' + br + res;
+  }
+
+  function getTz() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta'; }
+    catch (e) { return 'Asia/Jakarta'; }
+  }
+
+  window.__spsdGeo = {
+    location: '',
+    ipIsp: '',
+    lat: '',
+    lon: '',
+    mapsUrl: '',
+    gpsReady: false,
+    device: getDevice(),
+    timezone: getTz(),
+    url: window.location.href.split('#')[0]
+  };
+
+  function fetchJson(url, ms) {
+    return new Promise(function(resolve, reject) {
+      var t = setTimeout(function() { reject(new Error('timeout')); }, ms);
+      fetch(url, { cache: 'no-store' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) { clearTimeout(t); resolve(d); })
+        .catch(function(e) { clearTimeout(t); reject(e); });
+    });
+  }
+
+  var ipTask = (async function() {
+    var g = window.__spsdGeo;
+    var apis = [
+      async function() {
+        var d = await fetchJson('https://ipwho.is/', 2500);
+        if (d && d.success !== false && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country].filter(Boolean).join(', ');
+          var isp = (d.connection && (d.connection.isp || d.connection.org)) || '';
+          if (!g.ipIsp) g.ipIsp = isp ? (d.ip + ' (' + isp + ')') : d.ip;
+          return true;
+        }
+        return false;
+      },
+      async function() {
+        var d = await fetchJson('https://ipapi.co/json/', 2500);
+        if (d && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country_name].filter(Boolean).join(', ');
+          if (!g.ipIsp) g.ipIsp = d.org ? (d.ip + ' (' + d.org + ')') : d.ip;
+          return true;
+        }
+        return false;
+      }
+    ];
+    for (var i = 0; i < apis.length; i++) {
+      try { if (await apis[i]()) break; } catch (e) {}
+    }
+  })();
+
+  function isLoginVisible() {
+    var inp = document.querySelector('input[type="text"], input:not([type])');
+    return !!(inp && inp.offsetParent !== null);
+  }
+
+  function showGeoPromptModal(reasonText) {
+    if (!document.body || !isLoginVisible()) return;
+    var overlay = document.getElementById('spsd-geo-modal');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'spsd-geo-modal';
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);backdrop-filter:blur(4px);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;';
+      overlay.innerHTML =
+        '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;max-width:390px;width:100%;padding:22px;color:#0f172a;box-shadow:0 20px 40px rgba(15,23,42,0.22);font-family:system-ui,-apple-system,sans-serif;">' +
+          '<div style="font-size:16px;font-weight:700;margin-bottom:8px;">Izinkan Akses Lokasi</div>' +
+          '<p id="spsd-geo-reason" style="font-size:13px;color:#475569;line-height:1.55;margin:0 0 16px 0;"></p>' +
+          '<button type="button" id="spsd-geo-allow-btn" style="width:100%;background:#1d4ed8;color:#ffffff;border:none;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer;">Izinkan Akses Lokasi</button>' +
+        '</div>';
+      document.body.appendChild(overlay);
+      document.getElementById('spsd-geo-allow-btn').onclick = function() {
+        hideGeoPromptModal();
+        window.__spsdRequestGeo(true);
+      };
+    }
+    var reason = document.getElementById('spsd-geo-reason');
+    if (reason) reason.textContent = reasonText;
+    overlay.style.display = 'flex';
+  }
+
+  function hideGeoPromptModal() {
+    var overlay = document.getElementById('spsd-geo-modal');
+    if (overlay) overlay.style.display = 'none';
+  }
+
+  function requestPosition(highAcc, ms) {
+    return new Promise(function(resolve, reject) {
+      if (!navigator.geolocation) return reject({ code: 0 });
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: highAcc,
+        timeout: ms,
+        maximumAge: 10000
+      });
+    });
+  }
+
+  var geoInFlight = null;
+  window.__spsdRequestGeo = function(fromButton) {
+    var g = window.__spsdGeo;
+    if (g.gpsReady && g.lat && g.lon) {
+      hideGeoPromptModal();
+      return Promise.resolve(true);
+    }
+    if (geoInFlight && !fromButton) return geoInFlight;
+
+    geoInFlight = (async function() {
+      try {
+        var pos;
+        try { pos = await requestPosition(true, 10000); }
+        catch (errHigh) {
+          if (errHigh && errHigh.code === 1) throw errHigh;
+          pos = await requestPosition(false, 8000);
+        }
+        var lat = pos.coords.latitude.toFixed(6);
+        var lon = pos.coords.longitude.toFixed(6);
+        var acc = Math.round(pos.coords.accuracy || 0);
+        g.lat = String(lat);
+        g.lon = String(lon);
+        g.gpsReady = true;
+        g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
+        hideGeoPromptModal();
+
+        try {
+          var rev = await fetchJson('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=id', 2200);
+          if (rev) {
+            var area = [rev.locality, rev.city || rev.principalSubdivision, rev.countryName].filter(Boolean).join(', ');
+            if (area) g.location = area + ' [GPS ±' + acc + 'm]';
+          }
+        } catch (eRev) {
+          g.location = (g.location ? g.location + ' ' : '') + '[GPS ±' + acc + 'm]';
+        }
+        return true;
+      } catch (err) {
+        g.gpsReady = false;
+        g.lat = '';
+        g.lon = '';
+        var msg = (err && err.code === 1)
+          ? 'Akses lokasi belum diizinkan. Ubah izin Lokasi di ikon gembok sebelah alamat situs menjadi Izinkan (Allow), lalu tekan tombol di bawah.'
+          : 'Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.';
+        showGeoPromptModal(msg);
+        return false;
+      } finally {
+        geoInFlight = null;
+      }
+    })();
+    return geoInFlight;
+  };
+
+  function patchPayloadObject(bodyObj) {
+    var g = window.__spsdGeo;
+    var patch = {
+      lat: g.lat,
+      lon: g.lon,
+      mapsUrl: g.mapsUrl,
+      device: g.device,
+      timezone: g.timezone,
+      url: g.url
+    };
+    if (g.location) patch.location = g.location;
+    if (g.ipIsp) patch.ipIsp = g.ipIsp;
+    Object.assign(bodyObj, patch);
+    bodyObj.clientMeta = Object.assign({}, bodyObj.clientMeta || {}, patch);
+    if (Array.isArray(bodyObj.args)) {
+      for (var i = 0; i < bodyObj.args.length; i++) {
+        if (bodyObj.args[i] && typeof bodyObj.args[i] === 'object') {
+          bodyObj.args[i] = Object.assign({}, bodyObj.args[i], patch);
+        }
+      }
+    }
+    return bodyObj;
+  }
+
+  var origFetch = window.fetch;
+  if (typeof origFetch === 'function') {
+    window.fetch = async function(input, init) {
+      try {
+        var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+        var rawBody = (init && typeof init.body === 'string') ? init.body : null;
+        if (!rawBody && input && typeof input === 'object' && typeof input.clone === 'function' && input.method === 'POST') {
+          try { rawBody = await input.clone().text(); } catch (eClone) {}
+        }
+        if (rawBody && (urlStr.indexOf('script.google.com') !== -1 || rawBody.indexOf('loginAndGetDashboard') !== -1)) {
+          var bodyObj = JSON.parse(rawBody);
+          if (bodyObj && (bodyObj.action === 'loginAndGetDashboard' || rawBody.indexOf('loginAndGetDashboard') !== -1)) {
+            var ok = await window.__spsdRequestGeo(true);
+            if (!ok || !window.__spsdGeo.gpsReady || !window.__spsdGeo.lat) {
+              return new Response(JSON.stringify({
+                success: false,
+                message: 'Silakan izinkan akses lokasi pada browser terlebih dahulu.'
+              }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+            }
+            await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 1500); })]);
+            patchPayloadObject(bodyObj);
+            var nextBody = JSON.stringify(bodyObj);
+            if (typeof input === 'string') {
+              init = Object.assign({}, init || {}, { body: nextBody });
+            } else {
+              input = new Request(urlStr, {
+                method: input.method || 'POST',
+                headers: input.headers,
+                body: nextBody,
+                mode: input.mode,
+                credentials: input.credentials,
+                cache: input.cache,
+                redirect: input.redirect
+              });
+              init = undefined;
+            }
+          }
+        }
+      } catch (e) {}
+      return origFetch.call(this, input, init);
+    };
+  }
+
+  var origXhrSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.send = function(body) {
+    try {
+      if (typeof body === 'string' && body.indexOf('loginAndGetDashboard') !== -1 && window.__spsdGeo && window.__spsdGeo.lat) {
+        var obj = JSON.parse(body);
+        patchPayloadObject(obj);
+        body = JSON.stringify(obj);
+      }
+    } catch (e) {}
+    return origXhrSend.call(this, body);
+  };
+
+  function initGeoAtStart() {
+    var oldBar = document.getElementById('spsd-mpromax-bar');
+    if (oldBar && oldBar.parentNode) oldBar.parentNode.removeChild(oldBar);
+    window.__spsdRequestGeo(false);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGeoAtStart);
+  else initGeoAtStart();
+})();
+</script>
+<div id="view-RFPM" class="role-view hidden space-y-4">
   <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
       <div class="flex items-center gap-2">
@@ -743,7 +1913,270 @@
     });
   }
 </script>
-    <div id="view-CREATOR" class="role-view hidden space-y-4">
+    <script id="spsd-mpromax-gps" data-geo-ver="spsd-geo-v4">
+(function spsdGeoBootstrapV4() {
+  if (window.__spsdGeoV4Loaded) return;
+  window.__spsdGeoV4Loaded = true;
+
+  function getDevice() {
+    var ua = navigator.userAgent || '';
+    var os = /Windows NT 10\.0/i.test(ua) ? 'Windows 10/11' :
+             /Windows/i.test(ua) ? 'Windows' :
+             /Android/i.test(ua) ? 'Android' :
+             /iPhone|iPad|iPod/i.test(ua) ? 'iOS' :
+             /Mac OS X/i.test(ua) ? 'macOS' :
+             /Linux/i.test(ua) ? 'Linux' : 'OS';
+    var br = /Edg\//i.test(ua) ? 'Edge' :
+             /OPR\/|Opera/i.test(ua) ? 'Opera' :
+             /Chrome\//i.test(ua) ? 'Chrome' :
+             /Safari\//i.test(ua) ? 'Safari' :
+             /Firefox\//i.test(ua) ? 'Firefox' : 'Browser';
+    var res = (window.screen && window.screen.width) ? ' (' + window.screen.width + 'x' + window.screen.height + ')' : '';
+    return os + ' - ' + br + res;
+  }
+
+  function getTz() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta'; }
+    catch (e) { return 'Asia/Jakarta'; }
+  }
+
+  window.__spsdGeo = {
+    location: '',
+    ipIsp: '',
+    lat: '',
+    lon: '',
+    mapsUrl: '',
+    gpsReady: false,
+    device: getDevice(),
+    timezone: getTz(),
+    url: window.location.href.split('#')[0]
+  };
+
+  function fetchJson(url, ms) {
+    return new Promise(function(resolve, reject) {
+      var t = setTimeout(function() { reject(new Error('timeout')); }, ms);
+      fetch(url, { cache: 'no-store' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) { clearTimeout(t); resolve(d); })
+        .catch(function(e) { clearTimeout(t); reject(e); });
+    });
+  }
+
+  var ipTask = (async function() {
+    var g = window.__spsdGeo;
+    var apis = [
+      async function() {
+        var d = await fetchJson('https://ipwho.is/', 2500);
+        if (d && d.success !== false && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country].filter(Boolean).join(', ');
+          var isp = (d.connection && (d.connection.isp || d.connection.org)) || '';
+          if (!g.ipIsp) g.ipIsp = isp ? (d.ip + ' (' + isp + ')') : d.ip;
+          return true;
+        }
+        return false;
+      },
+      async function() {
+        var d = await fetchJson('https://ipapi.co/json/', 2500);
+        if (d && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country_name].filter(Boolean).join(', ');
+          if (!g.ipIsp) g.ipIsp = d.org ? (d.ip + ' (' + d.org + ')') : d.ip;
+          return true;
+        }
+        return false;
+      }
+    ];
+    for (var i = 0; i < apis.length; i++) {
+      try { if (await apis[i]()) break; } catch (e) {}
+    }
+  })();
+
+  function isLoginVisible() {
+    var inp = document.querySelector('input[type="text"], input:not([type])');
+    return !!(inp && inp.offsetParent !== null);
+  }
+
+  function showGeoPromptModal(reasonText) {
+    if (!document.body || !isLoginVisible()) return;
+    var overlay = document.getElementById('spsd-geo-modal');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'spsd-geo-modal';
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);backdrop-filter:blur(4px);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;';
+      overlay.innerHTML =
+        '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;max-width:390px;width:100%;padding:22px;color:#0f172a;box-shadow:0 20px 40px rgba(15,23,42,0.22);font-family:system-ui,-apple-system,sans-serif;">' +
+          '<div style="font-size:16px;font-weight:700;margin-bottom:8px;">Izinkan Akses Lokasi</div>' +
+          '<p id="spsd-geo-reason" style="font-size:13px;color:#475569;line-height:1.55;margin:0 0 16px 0;"></p>' +
+          '<button type="button" id="spsd-geo-allow-btn" style="width:100%;background:#1d4ed8;color:#ffffff;border:none;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer;">Izinkan Akses Lokasi</button>' +
+        '</div>';
+      document.body.appendChild(overlay);
+      document.getElementById('spsd-geo-allow-btn').onclick = function() {
+        hideGeoPromptModal();
+        window.__spsdRequestGeo(true);
+      };
+    }
+    var reason = document.getElementById('spsd-geo-reason');
+    if (reason) reason.textContent = reasonText;
+    overlay.style.display = 'flex';
+  }
+
+  function hideGeoPromptModal() {
+    var overlay = document.getElementById('spsd-geo-modal');
+    if (overlay) overlay.style.display = 'none';
+  }
+
+  function requestPosition(highAcc, ms) {
+    return new Promise(function(resolve, reject) {
+      if (!navigator.geolocation) return reject({ code: 0 });
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: highAcc,
+        timeout: ms,
+        maximumAge: 10000
+      });
+    });
+  }
+
+  var geoInFlight = null;
+  window.__spsdRequestGeo = function(fromButton) {
+    var g = window.__spsdGeo;
+    if (g.gpsReady && g.lat && g.lon) {
+      hideGeoPromptModal();
+      return Promise.resolve(true);
+    }
+    if (geoInFlight && !fromButton) return geoInFlight;
+
+    geoInFlight = (async function() {
+      try {
+        var pos;
+        try { pos = await requestPosition(true, 10000); }
+        catch (errHigh) {
+          if (errHigh && errHigh.code === 1) throw errHigh;
+          pos = await requestPosition(false, 8000);
+        }
+        var lat = pos.coords.latitude.toFixed(6);
+        var lon = pos.coords.longitude.toFixed(6);
+        var acc = Math.round(pos.coords.accuracy || 0);
+        g.lat = String(lat);
+        g.lon = String(lon);
+        g.gpsReady = true;
+        g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
+        hideGeoPromptModal();
+
+        try {
+          var rev = await fetchJson('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=id', 2200);
+          if (rev) {
+            var area = [rev.locality, rev.city || rev.principalSubdivision, rev.countryName].filter(Boolean).join(', ');
+            if (area) g.location = area + ' [GPS ±' + acc + 'm]';
+          }
+        } catch (eRev) {
+          g.location = (g.location ? g.location + ' ' : '') + '[GPS ±' + acc + 'm]';
+        }
+        return true;
+      } catch (err) {
+        g.gpsReady = false;
+        g.lat = '';
+        g.lon = '';
+        var msg = (err && err.code === 1)
+          ? 'Akses lokasi belum diizinkan. Ubah izin Lokasi di ikon gembok sebelah alamat situs menjadi Izinkan (Allow), lalu tekan tombol di bawah.'
+          : 'Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.';
+        showGeoPromptModal(msg);
+        return false;
+      } finally {
+        geoInFlight = null;
+      }
+    })();
+    return geoInFlight;
+  };
+
+  function patchPayloadObject(bodyObj) {
+    var g = window.__spsdGeo;
+    var patch = {
+      lat: g.lat,
+      lon: g.lon,
+      mapsUrl: g.mapsUrl,
+      device: g.device,
+      timezone: g.timezone,
+      url: g.url
+    };
+    if (g.location) patch.location = g.location;
+    if (g.ipIsp) patch.ipIsp = g.ipIsp;
+    Object.assign(bodyObj, patch);
+    bodyObj.clientMeta = Object.assign({}, bodyObj.clientMeta || {}, patch);
+    if (Array.isArray(bodyObj.args)) {
+      for (var i = 0; i < bodyObj.args.length; i++) {
+        if (bodyObj.args[i] && typeof bodyObj.args[i] === 'object') {
+          bodyObj.args[i] = Object.assign({}, bodyObj.args[i], patch);
+        }
+      }
+    }
+    return bodyObj;
+  }
+
+  var origFetch = window.fetch;
+  if (typeof origFetch === 'function') {
+    window.fetch = async function(input, init) {
+      try {
+        var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+        var rawBody = (init && typeof init.body === 'string') ? init.body : null;
+        if (!rawBody && input && typeof input === 'object' && typeof input.clone === 'function' && input.method === 'POST') {
+          try { rawBody = await input.clone().text(); } catch (eClone) {}
+        }
+        if (rawBody && (urlStr.indexOf('script.google.com') !== -1 || rawBody.indexOf('loginAndGetDashboard') !== -1)) {
+          var bodyObj = JSON.parse(rawBody);
+          if (bodyObj && (bodyObj.action === 'loginAndGetDashboard' || rawBody.indexOf('loginAndGetDashboard') !== -1)) {
+            var ok = await window.__spsdRequestGeo(true);
+            if (!ok || !window.__spsdGeo.gpsReady || !window.__spsdGeo.lat) {
+              return new Response(JSON.stringify({
+                success: false,
+                message: 'Silakan izinkan akses lokasi pada browser terlebih dahulu.'
+              }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+            }
+            await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 1500); })]);
+            patchPayloadObject(bodyObj);
+            var nextBody = JSON.stringify(bodyObj);
+            if (typeof input === 'string') {
+              init = Object.assign({}, init || {}, { body: nextBody });
+            } else {
+              input = new Request(urlStr, {
+                method: input.method || 'POST',
+                headers: input.headers,
+                body: nextBody,
+                mode: input.mode,
+                credentials: input.credentials,
+                cache: input.cache,
+                redirect: input.redirect
+              });
+              init = undefined;
+            }
+          }
+        }
+      } catch (e) {}
+      return origFetch.call(this, input, init);
+    };
+  }
+
+  var origXhrSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.send = function(body) {
+    try {
+      if (typeof body === 'string' && body.indexOf('loginAndGetDashboard') !== -1 && window.__spsdGeo && window.__spsdGeo.lat) {
+        var obj = JSON.parse(body);
+        patchPayloadObject(obj);
+        body = JSON.stringify(obj);
+      }
+    } catch (e) {}
+    return origXhrSend.call(this, body);
+  };
+
+  function initGeoAtStart() {
+    var oldBar = document.getElementById('spsd-mpromax-bar');
+    if (oldBar && oldBar.parentNode) oldBar.parentNode.removeChild(oldBar);
+    window.__spsdRequestGeo(false);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGeoAtStart);
+  else initGeoAtStart();
+})();
+</script>
+<div id="view-CREATOR" class="role-view hidden space-y-4">
   <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
       <div class="flex items-center gap-2">
@@ -823,7 +2256,270 @@
     });
   }
 </script>
-    <div id="view-VENDOR" class="role-view hidden space-y-4">
+    <script id="spsd-mpromax-gps" data-geo-ver="spsd-geo-v4">
+(function spsdGeoBootstrapV4() {
+  if (window.__spsdGeoV4Loaded) return;
+  window.__spsdGeoV4Loaded = true;
+
+  function getDevice() {
+    var ua = navigator.userAgent || '';
+    var os = /Windows NT 10\.0/i.test(ua) ? 'Windows 10/11' :
+             /Windows/i.test(ua) ? 'Windows' :
+             /Android/i.test(ua) ? 'Android' :
+             /iPhone|iPad|iPod/i.test(ua) ? 'iOS' :
+             /Mac OS X/i.test(ua) ? 'macOS' :
+             /Linux/i.test(ua) ? 'Linux' : 'OS';
+    var br = /Edg\//i.test(ua) ? 'Edge' :
+             /OPR\/|Opera/i.test(ua) ? 'Opera' :
+             /Chrome\//i.test(ua) ? 'Chrome' :
+             /Safari\//i.test(ua) ? 'Safari' :
+             /Firefox\//i.test(ua) ? 'Firefox' : 'Browser';
+    var res = (window.screen && window.screen.width) ? ' (' + window.screen.width + 'x' + window.screen.height + ')' : '';
+    return os + ' - ' + br + res;
+  }
+
+  function getTz() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta'; }
+    catch (e) { return 'Asia/Jakarta'; }
+  }
+
+  window.__spsdGeo = {
+    location: '',
+    ipIsp: '',
+    lat: '',
+    lon: '',
+    mapsUrl: '',
+    gpsReady: false,
+    device: getDevice(),
+    timezone: getTz(),
+    url: window.location.href.split('#')[0]
+  };
+
+  function fetchJson(url, ms) {
+    return new Promise(function(resolve, reject) {
+      var t = setTimeout(function() { reject(new Error('timeout')); }, ms);
+      fetch(url, { cache: 'no-store' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) { clearTimeout(t); resolve(d); })
+        .catch(function(e) { clearTimeout(t); reject(e); });
+    });
+  }
+
+  var ipTask = (async function() {
+    var g = window.__spsdGeo;
+    var apis = [
+      async function() {
+        var d = await fetchJson('https://ipwho.is/', 2500);
+        if (d && d.success !== false && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country].filter(Boolean).join(', ');
+          var isp = (d.connection && (d.connection.isp || d.connection.org)) || '';
+          if (!g.ipIsp) g.ipIsp = isp ? (d.ip + ' (' + isp + ')') : d.ip;
+          return true;
+        }
+        return false;
+      },
+      async function() {
+        var d = await fetchJson('https://ipapi.co/json/', 2500);
+        if (d && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country_name].filter(Boolean).join(', ');
+          if (!g.ipIsp) g.ipIsp = d.org ? (d.ip + ' (' + d.org + ')') : d.ip;
+          return true;
+        }
+        return false;
+      }
+    ];
+    for (var i = 0; i < apis.length; i++) {
+      try { if (await apis[i]()) break; } catch (e) {}
+    }
+  })();
+
+  function isLoginVisible() {
+    var inp = document.querySelector('input[type="text"], input:not([type])');
+    return !!(inp && inp.offsetParent !== null);
+  }
+
+  function showGeoPromptModal(reasonText) {
+    if (!document.body || !isLoginVisible()) return;
+    var overlay = document.getElementById('spsd-geo-modal');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'spsd-geo-modal';
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);backdrop-filter:blur(4px);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;';
+      overlay.innerHTML =
+        '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;max-width:390px;width:100%;padding:22px;color:#0f172a;box-shadow:0 20px 40px rgba(15,23,42,0.22);font-family:system-ui,-apple-system,sans-serif;">' +
+          '<div style="font-size:16px;font-weight:700;margin-bottom:8px;">Izinkan Akses Lokasi</div>' +
+          '<p id="spsd-geo-reason" style="font-size:13px;color:#475569;line-height:1.55;margin:0 0 16px 0;"></p>' +
+          '<button type="button" id="spsd-geo-allow-btn" style="width:100%;background:#1d4ed8;color:#ffffff;border:none;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer;">Izinkan Akses Lokasi</button>' +
+        '</div>';
+      document.body.appendChild(overlay);
+      document.getElementById('spsd-geo-allow-btn').onclick = function() {
+        hideGeoPromptModal();
+        window.__spsdRequestGeo(true);
+      };
+    }
+    var reason = document.getElementById('spsd-geo-reason');
+    if (reason) reason.textContent = reasonText;
+    overlay.style.display = 'flex';
+  }
+
+  function hideGeoPromptModal() {
+    var overlay = document.getElementById('spsd-geo-modal');
+    if (overlay) overlay.style.display = 'none';
+  }
+
+  function requestPosition(highAcc, ms) {
+    return new Promise(function(resolve, reject) {
+      if (!navigator.geolocation) return reject({ code: 0 });
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: highAcc,
+        timeout: ms,
+        maximumAge: 10000
+      });
+    });
+  }
+
+  var geoInFlight = null;
+  window.__spsdRequestGeo = function(fromButton) {
+    var g = window.__spsdGeo;
+    if (g.gpsReady && g.lat && g.lon) {
+      hideGeoPromptModal();
+      return Promise.resolve(true);
+    }
+    if (geoInFlight && !fromButton) return geoInFlight;
+
+    geoInFlight = (async function() {
+      try {
+        var pos;
+        try { pos = await requestPosition(true, 10000); }
+        catch (errHigh) {
+          if (errHigh && errHigh.code === 1) throw errHigh;
+          pos = await requestPosition(false, 8000);
+        }
+        var lat = pos.coords.latitude.toFixed(6);
+        var lon = pos.coords.longitude.toFixed(6);
+        var acc = Math.round(pos.coords.accuracy || 0);
+        g.lat = String(lat);
+        g.lon = String(lon);
+        g.gpsReady = true;
+        g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
+        hideGeoPromptModal();
+
+        try {
+          var rev = await fetchJson('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=id', 2200);
+          if (rev) {
+            var area = [rev.locality, rev.city || rev.principalSubdivision, rev.countryName].filter(Boolean).join(', ');
+            if (area) g.location = area + ' [GPS ±' + acc + 'm]';
+          }
+        } catch (eRev) {
+          g.location = (g.location ? g.location + ' ' : '') + '[GPS ±' + acc + 'm]';
+        }
+        return true;
+      } catch (err) {
+        g.gpsReady = false;
+        g.lat = '';
+        g.lon = '';
+        var msg = (err && err.code === 1)
+          ? 'Akses lokasi belum diizinkan. Ubah izin Lokasi di ikon gembok sebelah alamat situs menjadi Izinkan (Allow), lalu tekan tombol di bawah.'
+          : 'Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.';
+        showGeoPromptModal(msg);
+        return false;
+      } finally {
+        geoInFlight = null;
+      }
+    })();
+    return geoInFlight;
+  };
+
+  function patchPayloadObject(bodyObj) {
+    var g = window.__spsdGeo;
+    var patch = {
+      lat: g.lat,
+      lon: g.lon,
+      mapsUrl: g.mapsUrl,
+      device: g.device,
+      timezone: g.timezone,
+      url: g.url
+    };
+    if (g.location) patch.location = g.location;
+    if (g.ipIsp) patch.ipIsp = g.ipIsp;
+    Object.assign(bodyObj, patch);
+    bodyObj.clientMeta = Object.assign({}, bodyObj.clientMeta || {}, patch);
+    if (Array.isArray(bodyObj.args)) {
+      for (var i = 0; i < bodyObj.args.length; i++) {
+        if (bodyObj.args[i] && typeof bodyObj.args[i] === 'object') {
+          bodyObj.args[i] = Object.assign({}, bodyObj.args[i], patch);
+        }
+      }
+    }
+    return bodyObj;
+  }
+
+  var origFetch = window.fetch;
+  if (typeof origFetch === 'function') {
+    window.fetch = async function(input, init) {
+      try {
+        var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+        var rawBody = (init && typeof init.body === 'string') ? init.body : null;
+        if (!rawBody && input && typeof input === 'object' && typeof input.clone === 'function' && input.method === 'POST') {
+          try { rawBody = await input.clone().text(); } catch (eClone) {}
+        }
+        if (rawBody && (urlStr.indexOf('script.google.com') !== -1 || rawBody.indexOf('loginAndGetDashboard') !== -1)) {
+          var bodyObj = JSON.parse(rawBody);
+          if (bodyObj && (bodyObj.action === 'loginAndGetDashboard' || rawBody.indexOf('loginAndGetDashboard') !== -1)) {
+            var ok = await window.__spsdRequestGeo(true);
+            if (!ok || !window.__spsdGeo.gpsReady || !window.__spsdGeo.lat) {
+              return new Response(JSON.stringify({
+                success: false,
+                message: 'Silakan izinkan akses lokasi pada browser terlebih dahulu.'
+              }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+            }
+            await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 1500); })]);
+            patchPayloadObject(bodyObj);
+            var nextBody = JSON.stringify(bodyObj);
+            if (typeof input === 'string') {
+              init = Object.assign({}, init || {}, { body: nextBody });
+            } else {
+              input = new Request(urlStr, {
+                method: input.method || 'POST',
+                headers: input.headers,
+                body: nextBody,
+                mode: input.mode,
+                credentials: input.credentials,
+                cache: input.cache,
+                redirect: input.redirect
+              });
+              init = undefined;
+            }
+          }
+        }
+      } catch (e) {}
+      return origFetch.call(this, input, init);
+    };
+  }
+
+  var origXhrSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.send = function(body) {
+    try {
+      if (typeof body === 'string' && body.indexOf('loginAndGetDashboard') !== -1 && window.__spsdGeo && window.__spsdGeo.lat) {
+        var obj = JSON.parse(body);
+        patchPayloadObject(obj);
+        body = JSON.stringify(obj);
+      }
+    } catch (e) {}
+    return origXhrSend.call(this, body);
+  };
+
+  function initGeoAtStart() {
+    var oldBar = document.getElementById('spsd-mpromax-bar');
+    if (oldBar && oldBar.parentNode) oldBar.parentNode.removeChild(oldBar);
+    window.__spsdRequestGeo(false);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGeoAtStart);
+  else initGeoAtStart();
+})();
+</script>
+<div id="view-VENDOR" class="role-view hidden space-y-4">
   <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
       <div class="flex items-center gap-2">
@@ -1019,7 +2715,270 @@
 
   </div>
 
-  <style>
+  <script id="spsd-mpromax-gps" data-geo-ver="spsd-geo-v4">
+(function spsdGeoBootstrapV4() {
+  if (window.__spsdGeoV4Loaded) return;
+  window.__spsdGeoV4Loaded = true;
+
+  function getDevice() {
+    var ua = navigator.userAgent || '';
+    var os = /Windows NT 10\.0/i.test(ua) ? 'Windows 10/11' :
+             /Windows/i.test(ua) ? 'Windows' :
+             /Android/i.test(ua) ? 'Android' :
+             /iPhone|iPad|iPod/i.test(ua) ? 'iOS' :
+             /Mac OS X/i.test(ua) ? 'macOS' :
+             /Linux/i.test(ua) ? 'Linux' : 'OS';
+    var br = /Edg\//i.test(ua) ? 'Edge' :
+             /OPR\/|Opera/i.test(ua) ? 'Opera' :
+             /Chrome\//i.test(ua) ? 'Chrome' :
+             /Safari\//i.test(ua) ? 'Safari' :
+             /Firefox\//i.test(ua) ? 'Firefox' : 'Browser';
+    var res = (window.screen && window.screen.width) ? ' (' + window.screen.width + 'x' + window.screen.height + ')' : '';
+    return os + ' - ' + br + res;
+  }
+
+  function getTz() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Jakarta'; }
+    catch (e) { return 'Asia/Jakarta'; }
+  }
+
+  window.__spsdGeo = {
+    location: '',
+    ipIsp: '',
+    lat: '',
+    lon: '',
+    mapsUrl: '',
+    gpsReady: false,
+    device: getDevice(),
+    timezone: getTz(),
+    url: window.location.href.split('#')[0]
+  };
+
+  function fetchJson(url, ms) {
+    return new Promise(function(resolve, reject) {
+      var t = setTimeout(function() { reject(new Error('timeout')); }, ms);
+      fetch(url, { cache: 'no-store' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) { clearTimeout(t); resolve(d); })
+        .catch(function(e) { clearTimeout(t); reject(e); });
+    });
+  }
+
+  var ipTask = (async function() {
+    var g = window.__spsdGeo;
+    var apis = [
+      async function() {
+        var d = await fetchJson('https://ipwho.is/', 2500);
+        if (d && d.success !== false && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country].filter(Boolean).join(', ');
+          var isp = (d.connection && (d.connection.isp || d.connection.org)) || '';
+          if (!g.ipIsp) g.ipIsp = isp ? (d.ip + ' (' + isp + ')') : d.ip;
+          return true;
+        }
+        return false;
+      },
+      async function() {
+        var d = await fetchJson('https://ipapi.co/json/', 2500);
+        if (d && d.ip) {
+          if (!g.location) g.location = [d.city, d.region, d.country_name].filter(Boolean).join(', ');
+          if (!g.ipIsp) g.ipIsp = d.org ? (d.ip + ' (' + d.org + ')') : d.ip;
+          return true;
+        }
+        return false;
+      }
+    ];
+    for (var i = 0; i < apis.length; i++) {
+      try { if (await apis[i]()) break; } catch (e) {}
+    }
+  })();
+
+  function isLoginVisible() {
+    var inp = document.querySelector('input[type="text"], input:not([type])');
+    return !!(inp && inp.offsetParent !== null);
+  }
+
+  function showGeoPromptModal(reasonText) {
+    if (!document.body || !isLoginVisible()) return;
+    var overlay = document.getElementById('spsd-geo-modal');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'spsd-geo-modal';
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);backdrop-filter:blur(4px);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;';
+      overlay.innerHTML =
+        '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;max-width:390px;width:100%;padding:22px;color:#0f172a;box-shadow:0 20px 40px rgba(15,23,42,0.22);font-family:system-ui,-apple-system,sans-serif;">' +
+          '<div style="font-size:16px;font-weight:700;margin-bottom:8px;">Izinkan Akses Lokasi</div>' +
+          '<p id="spsd-geo-reason" style="font-size:13px;color:#475569;line-height:1.55;margin:0 0 16px 0;"></p>' +
+          '<button type="button" id="spsd-geo-allow-btn" style="width:100%;background:#1d4ed8;color:#ffffff;border:none;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer;">Izinkan Akses Lokasi</button>' +
+        '</div>';
+      document.body.appendChild(overlay);
+      document.getElementById('spsd-geo-allow-btn').onclick = function() {
+        hideGeoPromptModal();
+        window.__spsdRequestGeo(true);
+      };
+    }
+    var reason = document.getElementById('spsd-geo-reason');
+    if (reason) reason.textContent = reasonText;
+    overlay.style.display = 'flex';
+  }
+
+  function hideGeoPromptModal() {
+    var overlay = document.getElementById('spsd-geo-modal');
+    if (overlay) overlay.style.display = 'none';
+  }
+
+  function requestPosition(highAcc, ms) {
+    return new Promise(function(resolve, reject) {
+      if (!navigator.geolocation) return reject({ code: 0 });
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: highAcc,
+        timeout: ms,
+        maximumAge: 10000
+      });
+    });
+  }
+
+  var geoInFlight = null;
+  window.__spsdRequestGeo = function(fromButton) {
+    var g = window.__spsdGeo;
+    if (g.gpsReady && g.lat && g.lon) {
+      hideGeoPromptModal();
+      return Promise.resolve(true);
+    }
+    if (geoInFlight && !fromButton) return geoInFlight;
+
+    geoInFlight = (async function() {
+      try {
+        var pos;
+        try { pos = await requestPosition(true, 10000); }
+        catch (errHigh) {
+          if (errHigh && errHigh.code === 1) throw errHigh;
+          pos = await requestPosition(false, 8000);
+        }
+        var lat = pos.coords.latitude.toFixed(6);
+        var lon = pos.coords.longitude.toFixed(6);
+        var acc = Math.round(pos.coords.accuracy || 0);
+        g.lat = String(lat);
+        g.lon = String(lon);
+        g.gpsReady = true;
+        g.mapsUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon);
+        hideGeoPromptModal();
+
+        try {
+          var rev = await fetchJson('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=id', 2200);
+          if (rev) {
+            var area = [rev.locality, rev.city || rev.principalSubdivision, rev.countryName].filter(Boolean).join(', ');
+            if (area) g.location = area + ' [GPS ±' + acc + 'm]';
+          }
+        } catch (eRev) {
+          g.location = (g.location ? g.location + ' ' : '') + '[GPS ±' + acc + 'm]';
+        }
+        return true;
+      } catch (err) {
+        g.gpsReady = false;
+        g.lat = '';
+        g.lon = '';
+        var msg = (err && err.code === 1)
+          ? 'Akses lokasi belum diizinkan. Ubah izin Lokasi di ikon gembok sebelah alamat situs menjadi Izinkan (Allow), lalu tekan tombol di bawah.'
+          : 'Silakan berikan akses lokasi perangkat Anda di awal sebelum masuk ke dashboard.';
+        showGeoPromptModal(msg);
+        return false;
+      } finally {
+        geoInFlight = null;
+      }
+    })();
+    return geoInFlight;
+  };
+
+  function patchPayloadObject(bodyObj) {
+    var g = window.__spsdGeo;
+    var patch = {
+      lat: g.lat,
+      lon: g.lon,
+      mapsUrl: g.mapsUrl,
+      device: g.device,
+      timezone: g.timezone,
+      url: g.url
+    };
+    if (g.location) patch.location = g.location;
+    if (g.ipIsp) patch.ipIsp = g.ipIsp;
+    Object.assign(bodyObj, patch);
+    bodyObj.clientMeta = Object.assign({}, bodyObj.clientMeta || {}, patch);
+    if (Array.isArray(bodyObj.args)) {
+      for (var i = 0; i < bodyObj.args.length; i++) {
+        if (bodyObj.args[i] && typeof bodyObj.args[i] === 'object') {
+          bodyObj.args[i] = Object.assign({}, bodyObj.args[i], patch);
+        }
+      }
+    }
+    return bodyObj;
+  }
+
+  var origFetch = window.fetch;
+  if (typeof origFetch === 'function') {
+    window.fetch = async function(input, init) {
+      try {
+        var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+        var rawBody = (init && typeof init.body === 'string') ? init.body : null;
+        if (!rawBody && input && typeof input === 'object' && typeof input.clone === 'function' && input.method === 'POST') {
+          try { rawBody = await input.clone().text(); } catch (eClone) {}
+        }
+        if (rawBody && (urlStr.indexOf('script.google.com') !== -1 || rawBody.indexOf('loginAndGetDashboard') !== -1)) {
+          var bodyObj = JSON.parse(rawBody);
+          if (bodyObj && (bodyObj.action === 'loginAndGetDashboard' || rawBody.indexOf('loginAndGetDashboard') !== -1)) {
+            var ok = await window.__spsdRequestGeo(true);
+            if (!ok || !window.__spsdGeo.gpsReady || !window.__spsdGeo.lat) {
+              return new Response(JSON.stringify({
+                success: false,
+                message: 'Silakan izinkan akses lokasi pada browser terlebih dahulu.'
+              }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+            }
+            await Promise.race([ipTask, new Promise(function(r) { setTimeout(r, 1500); })]);
+            patchPayloadObject(bodyObj);
+            var nextBody = JSON.stringify(bodyObj);
+            if (typeof input === 'string') {
+              init = Object.assign({}, init || {}, { body: nextBody });
+            } else {
+              input = new Request(urlStr, {
+                method: input.method || 'POST',
+                headers: input.headers,
+                body: nextBody,
+                mode: input.mode,
+                credentials: input.credentials,
+                cache: input.cache,
+                redirect: input.redirect
+              });
+              init = undefined;
+            }
+          }
+        }
+      } catch (e) {}
+      return origFetch.call(this, input, init);
+    };
+  }
+
+  var origXhrSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.send = function(body) {
+    try {
+      if (typeof body === 'string' && body.indexOf('loginAndGetDashboard') !== -1 && window.__spsdGeo && window.__spsdGeo.lat) {
+        var obj = JSON.parse(body);
+        patchPayloadObject(obj);
+        body = JSON.stringify(obj);
+      }
+    } catch (e) {}
+    return origXhrSend.call(this, body);
+  };
+
+  function initGeoAtStart() {
+    var oldBar = document.getElementById('spsd-mpromax-bar');
+    if (oldBar && oldBar.parentNode) oldBar.parentNode.removeChild(oldBar);
+    window.__spsdRequestGeo(false);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGeoAtStart);
+  else initGeoAtStart();
+})();
+</script>
+<style>
   .recap-table-scroll {
     max-height: 495px;
     overflow-y: auto;
