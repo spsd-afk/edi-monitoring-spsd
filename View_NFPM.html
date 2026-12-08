@@ -262,22 +262,7 @@
 })();
 </script>
 <div id="view-NFPM" class="role-view hidden space-y-4">
-  <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-    <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
-      <div class="flex items-center gap-2">
-        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-        <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Perbandingan Volume 4 Tahap per GRFPM</h3>
-        <span class="text-[11px] text-slate-400 hidden sm:inline">· Klik batang atau nama GRFPM untuk filter</span>
-      </div>
-      <div class="flex items-center gap-4 text-[11px] font-semibold text-slate-600">
-        <span class="inline-flex items-center gap-1.5"><span style="width:10px;height:10px;border-radius:3px;background:#64748b;display:inline-block;"></span>SPSD</span>
-        <span class="inline-flex items-center gap-1.5"><span style="width:10px;height:10px;border-radius:3px;background:#4f46e5;display:inline-block;"></span>MAPP</span>
-        <span class="inline-flex items-center gap-1.5"><span style="width:10px;height:10px;border-radius:3px;background:#0ea5e9;display:inline-block;"></span>EXC</span>
-        <span class="inline-flex items-center gap-1.5"><span style="width:10px;height:10px;border-radius:3px;background:#10b981;display:inline-block;"></span>CONF</span>
-      </div>
-    </div>
-    <div id="nfpmChartContainer" class="px-3 py-2.5 bg-white overflow-x-auto custom-scroll"></div>
-  </div>
+  <div id="nfpmChartContainer" class="hidden"></div>
 
   <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
@@ -621,7 +606,7 @@
         : '';
 
       rowsHtml.push(
-        '<tr onclick="toggleNfpmRfpmFilter('' + escapeAttr(item.entity) + '')" class="' + rowClass + '">' +
+        '<tr data-rfpm="' + escapeAttr(item.entity) + '" onclick="toggleNfpmRfpmFilter(this.dataset.rfpm)" class="' + rowClass + '">' +
           '<td style="padding-left:16px; font-weight:600; color:#0f172a;">' +
             '<div style="display:flex; align-items:center;">' +
               '<span style="display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:4px; margin-right:8px; font-size:9px; flex-shrink:0; background:' + (isSelected ? '#e0f2fe' : '#f0f9ff') + '; color:' + (isSelected ? '#0369a1' : '#0284c7') + '; border:1px solid ' + (isSelected ? '#bae6fd' : '#e0f2fe') + ';">' +
@@ -660,7 +645,7 @@
             var mRowClass = isMonthSelected ? 'recap-month-row recap-month-row-active' : 'recap-month-row';
 
             rowsHtml.push(
-              '<tr onclick="event.stopPropagation(); toggleNfpmRfpmMonthFilter('' + escapeAttr(p.key) + '', '' + escapeAttr(p.label) + '')" class="' + mRowClass + '">' +
+              '<tr data-pkey="' + escapeAttr(p.key) + '" data-plabel="' + escapeAttr(p.label) + '" onclick="event.stopPropagation(); toggleNfpmRfpmMonthFilter(this.dataset.pkey, this.dataset.plabel)" class="' + mRowClass + '">' +
                 '<td style="padding-left:40px; font-weight:600; color:#334155;">' +
                   '<span style="display:inline-block; width:6px; height:6px; border-radius:9999px; margin-right:8px; vertical-align:middle; background:' + (isMonthSelected ? '#0284c7' : '#94a3b8') + ';"></span>' +
                   escapeHtml(p.label) +
